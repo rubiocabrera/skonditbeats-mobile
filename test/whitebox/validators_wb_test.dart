@@ -140,11 +140,12 @@ void main() {
       expect(Validators.password('Abcdefghi!'), contains('número'));
       expect(Validators.password('Abcdefghi1'), contains('especial'));
     });
-    test('teléfono de 9 / 10 / 13 / 14 dígitos y opcional', () {
-      expect(Validators.phone('123456789'), isNotNull);
-      expect(Validators.phone('1234567890'), isNull);
-      expect(Validators.phone('1234567890123'), isNull);
-      expect(Validators.phone('12345678901234'), isNotNull);
+    // Límites E.164 desde el 2026-11-24 (antes 10-13): 7 / 8 / 15 / 16 dígitos.
+    test('teléfono de 7 / 8 / 15 / 16 dígitos y opcional', () {
+      expect(Validators.phone('1234567'), isNotNull);
+      expect(Validators.phone('12345678'), isNull);
+      expect(Validators.phone('+123456789012345'), isNull);
+      expect(Validators.phone('1234567890123456'), isNotNull);
       expect(Validators.phone(''), isNull);
     });
     test('CVV de 2 / 3 / 4 / 5 dígitos', () {

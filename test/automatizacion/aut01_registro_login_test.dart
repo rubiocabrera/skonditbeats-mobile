@@ -68,14 +68,23 @@ void main() {
       }
     });
 
-    test('teléfono: opcional, pero si se escribe debe tener 10 a 13 dígitos', () {
+    // Cambió el 2026-11-24 para usar la app fuera de México: formato internacional E.164.
+    test('teléfono: opcional; si se escribe, de 8 a 15 dígitos con +lada y separadores', () {
+      const error = 'Teléfono de 8 a 15 dígitos (puedes poner +lada)';
       expect(Validators.phone(null), isNull);
       expect(Validators.phone(''), isNull);
       expect(Validators.phone('4421234567'), isNull);
       expect(Validators.phone('524421234567'), isNull);
-      expect(Validators.phone('442123456'), 'Teléfono de 10 a 13 dígitos'); // 9
-      expect(Validators.phone('44212345678901'), 'Teléfono de 10 a 13 dígitos'); // 14
-      expect(Validators.phone('442-123-4567'), 'Teléfono de 10 a 13 dígitos');
+      expect(Validators.phone('442-123-4567'), isNull);
+      expect(Validators.phone('+34 612 345 678'), isNull); // España
+      expect(Validators.phone('+1 (555) 123-4567'), isNull); // EUA
+      expect(Validators.phone('+44 20 7946 0958'), isNull); // Reino Unido
+      expect(Validators.phone('1234567'), error); // 7
+      expect(Validators.phone('1234567890123456'), error); // 16
+      expect(Validators.phone('44+21234567'), error); // + en medio
+      expect(Validators.phone('442abc4567'), error);
+      expect(Validators.normalizarTelefono(' +34 612-345-678 '), '+34612345678');
+      expect(Validators.normalizarTelefono('(442) 123 4567'), '4421234567');
     });
 
     test('nombre: mínimo 2 letras sin contar espacios', () {

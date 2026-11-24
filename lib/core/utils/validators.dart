@@ -6,7 +6,16 @@ class Validators {
   static const int passwordMinLength = 10;
 
   static final _email = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$');
-  static final _phone = RegExp(r'^\d{10,13}$');
+  /// Internacional (E.164): de 8 a 15 dígitos, con + y separadores opcionales.
+  /// Antes solo 10-13 dígitos sin '+': un número de España (+34 612 345 678) o
+  /// escrito con espacios no pasaba.
+  static final _phone = RegExp(r'^\+?[\d\s().-]+$');
+
+  /// Teléfono normalizado para guardar: '+' (si lo tenía) y solo dígitos.
+  static String normalizarTelefono(String v) {
+    final t = v.trim();
+    return '${t.startsWith('+') ? '+' : ''}${t.replaceAll(RegExp(r'\D'), '')}';
+  }
 
   /// [mensaje] es el texto completo, p. ej. 'Ingresa tu contraseña'.
   static String? required(String? v, [String mensaje = 'Este campo es obligatorio']) =>
@@ -25,7 +34,8 @@ class Validators {
 
   static String? phone(String? v) {
     if (v == null || v.trim().isEmpty) return null; // opcional
-    if (!_phone.hasMatch(v.trim())) return 'Teléfono de 10 a 13 dígitos';
+    final digitos = v.replaceAll(RegExp(r'\D'), '').length;
+    if (!_phone.hasMatch(v.trim()) || digitos < 8 || digitos > 15) return 'Teléfono de 8 a 15 dígitos (puedes poner +lada)';
     return null;
   }
 

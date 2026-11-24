@@ -145,7 +145,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               keyboardType: TextInputType.phone,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.telephoneNumber],
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d+\s()-]'))],
                               decoration: _deco('Teléfono (opcional)', Icons.phone_outlined),
                               validator: Validators.phone,
                             ),

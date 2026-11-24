@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money.dart';
 import '../../catalog/presentation/widgets/state_views.dart';
 import '../data/admin_repository.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Reportes del negocio: totales, beats más vendidos, géneros y mejores clientes.
 class DashboardScreen extends ConsumerWidget {
@@ -17,49 +18,48 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Dashboard y reportes')),
-      body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () => ref.refresh(adminStatsProvider.future).then((_) {}, onError: (_) {}),
-        child: stats.when(
-          skipLoadingOnRefresh: true,
-          loading: () => const LoadingList(count: 4),
-          error: (e, _) => ErrorView(
-            message: e is ApiException ? e.message : 'No se pudieron cargar los reportes',
-            onRetry: () => ref.invalidate(adminStatsProvider),
-          ),
-          data: (s) => ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                children: [
-                  Expanded(child: _Total(Icons.group_outlined, 'Clientes activos', s.totalClientes)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _Total(Icons.music_note_outlined, 'Beats activos', s.totalBeats)),
-                ],
-              ),
-              _Reporte(
-                titulo: 'Beats más vendidos',
-                vacio: 'Todavía no hay ventas',
-                filas: [
-                  for (final b in s.masVendidos) (b.nombre, b.genero, '${b.ventas} ventas'),
-                ],
-              ),
-              _Reporte(
-                titulo: 'Ventas por género',
-                vacio: 'Todavía no hay ventas',
-                filas: [
-                  for (final g in s.ventasPorGenero) (g.genero, null, '${g.ventas} ventas'),
-                ],
-              ),
-              _Reporte(
-                titulo: 'Mejores clientes',
-                vacio: 'Todavía no hay compras',
-                filas: [
-                  for (final c in s.topClientes)
-                    (c.nombre, '${c.email} · ${c.ordenes} compras', formatMoney(c.total)),
-                ],
-              ),
-            ],
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLista,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () => ref.refresh(adminStatsProvider.future).then((_) {}, onError: (_) {}),
+          child: stats.when(
+            skipLoadingOnRefresh: true,
+            loading: () => const LoadingList(count: 4),
+            error: (e, _) => ErrorView(
+              message: e is ApiException ? e.message : 'No se pudieron cargar los reportes',
+              onRetry: () => ref.invalidate(adminStatsProvider),
+            ),
+            data: (s) => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: _Total(Icons.group_outlined, 'Clientes activos', s.totalClientes)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _Total(Icons.music_note_outlined, 'Beats activos', s.totalBeats)),
+                  ],
+                ),
+                _Reporte(
+                  titulo: 'Beats más vendidos',
+                  vacio: 'Todavía no hay ventas',
+                  filas: [for (final b in s.masVendidos) (b.nombre, b.genero, '${b.ventas} ventas')],
+                ),
+                _Reporte(
+                  titulo: 'Ventas por género',
+                  vacio: 'Todavía no hay ventas',
+                  filas: [for (final g in s.ventasPorGenero) (g.genero, null, '${g.ventas} ventas')],
+                ),
+                _Reporte(
+                  titulo: 'Mejores clientes',
+                  vacio: 'Todavía no hay compras',
+                  filas: [
+                    for (final c in s.topClientes)
+                      (c.nombre, '${c.email} · ${c.ordenes} compras', formatMoney(c.total)),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -120,7 +120,11 @@ class _Reporte extends StatelessWidget {
             ),
             child: Column(
               children: filas.isEmpty
-                  ? [ListTile(title: Text(vacio, style: const TextStyle(color: AppColors.textMuted)))]
+                  ? [
+                      ListTile(
+                        title: Text(vacio, style: const TextStyle(color: AppColors.textMuted)),
+                      ),
+                    ]
                   : [
                       for (final (nombre, detalle, valor) in filas)
                         ListTile(
@@ -128,12 +132,16 @@ class _Reporte extends StatelessWidget {
                           title: Text(nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: detalle == null
                               ? null
-                              : Text(detalle,
+                              : Text(
+                                  detalle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.textMuted)),
-                          trailing: Text(valor,
-                              style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                                  style: const TextStyle(color: AppColors.textMuted),
+                                ),
+                          trailing: Text(
+                            valor,
+                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700),
+                          ),
                         ),
                     ],
             ),

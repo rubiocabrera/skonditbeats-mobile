@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/utils/money.dart';
 import '../../catalog/domain/beat.dart';
 import '../../contact/domain/contact_thread.dart';
@@ -96,6 +97,42 @@ class BeatInput {
         'precio': precio,
         'descripcion': (descripcion?.trim().isEmpty ?? true) ? null : descripcion!.trim(),
       };
+}
+
+/// Datos de un paquete para crearlo o editarlo.
+class PackInput {
+  const PackInput({
+    required this.nombre,
+    required this.precio,
+    required this.beatIds,
+    this.descripcion,
+    this.imagenUrl,
+  });
+
+  final String nombre;
+  final num precio;
+  final List<String> beatIds;
+  final String? descripcion;
+
+  /// Se conserva la portada actual al editar (la nueva se liga al terminar de subirse).
+  final String? imagenUrl;
+
+  Map<String, dynamic> toJson() => {
+    'nombre': nombre.trim(),
+    'precio': precio,
+    'beat_ids': beatIds.toSet().toList(),
+    'descripcion': (descripcion?.trim().isEmpty ?? true) ? null : descripcion!.trim(),
+    'imagen_url': imagenUrl,
+  };
+}
+
+/// Cómo quedó una cuenta eliminada.
+enum BajaCuenta {
+  /// No tenía compras: se borró por completo.
+  borrada,
+
+  /// Tenía compras: se quitaron sus datos personales y se conserva la venta.
+  anonimizada,
 }
 
 /// Una página de la bandeja de tickets.
@@ -234,6 +271,12 @@ class AdminRepository {
   Future<void> setActivo(String id, bool activo) =>
       _run(() => _dio.put<void>('/users/$id', data: {'activo': activo}));
 
+  /// Baja definitiva (DELETE /api/users/:id). Cierra todas sus sesiones.
+  Future<BajaCuenta> deleteUser(String id) => _run(() async {
+    final res = await _dio.delete<Map<String, dynamic>>('/users/$id');
+    return res.data?['modo'] == 'borrada' ? BajaCuenta.borrada : BajaCuenta.anonimizada;
+  });
+
   Future<AdminUserDetail> getUser(String id) => _run(() async {
         final res = await _dio.get<Map<String, dynamic>>('/users/$id');
         return AdminUserDetail.fromJson(res.data!);
@@ -253,14 +296,14 @@ class AdminRepository {
             'email': email.trim().toLowerCase(),
             'password': password,
             'rol': rol,
-            if (telefono != null && telefono.trim().isNotEmpty) 'telefono': telefono.trim(),
+            if (telefono != null && telefono.trim().isNotEmpty) 'telefono': Validators.normalizarTelefono(telefono),
           }));
 
   Future<void> updateUser(String id, {required String nombre, required String email, String? telefono}) =>
       _run(() => _dio.put<void>('/users/$id', data: {
             'nombre': nombre.trim(),
             'email': email.trim().toLowerCase(),
-            'telefono': telefono?.trim() ?? '',
+            'telefono': (telefono?.trim().isEmpty ?? true) ? '' : Validators.normalizarTelefono(telefono!),
           }));
 
   Future<void> setPassword(String id, String password) =>
@@ -282,6 +325,19 @@ class AdminRepository {
 
   /// Eliminación lógica: deja de venderse, pero sigue en las compras hechas.
   Future<void> deleteBeat(String id) => _run(() => _dio.delete<void>('/beats/$id'));
+
+  // ── Paquetes ───────────────────────────────────────────────────────────────
+
+  /// Alta con clave de idempotencia: un reintento tras un corte no duplica el paquete.
+  Future<String> createPack(PackInput p, {required String clave}) => _run(() async {
+    final res = await _dio.post<Map<String, dynamic>>('/packs', data: p.toJson(), options: idempotente(clave));
+    return (res.data!['pack'] as Map<String, dynamic>)['id'] as String;
+  });
+
+  Future<void> updatePack(String id, PackInput p) => _run(() => _dio.put<void>('/packs/$id', data: p.toJson()));
+
+  /// Baja lógica: deja de venderse; las compras hechas lo siguen citando.
+  Future<void> deletePack(String id) => _run(() => _dio.delete<void>('/packs/$id'));
 
   // ── Tickets ────────────────────────────────────────────────────────────────
 

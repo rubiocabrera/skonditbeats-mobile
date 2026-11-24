@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
 import '../storage/secure_storage.dart';
+import 'dispositivo.dart';
 
 /// Error de la API ya traducido a un mensaje para el usuario.
 class ApiException implements Exception {
@@ -99,8 +100,8 @@ class ReintentoInterceptor extends Interceptor {
     this.tope = const Duration(seconds: 8),
     Future<void> Function(Duration)? esperar,
     Random? random,
-  })  : _esperar = esperar ?? Future<void>.delayed,
-        _random = random ?? Random();
+  }) : _esperar = esperar ?? Future<void>.delayed,
+       _random = random ?? Random();
 
   final Dio _dio;
   final int maxReintentos;
@@ -123,16 +124,15 @@ class ReintentoInterceptor extends Interceptor {
       o.method == 'GET' || o.method == 'HEAD' || o.headers.containsKey(cabeceraIdempotencia);
 
   static bool esTransitorio(DioException e) => switch (e.type) {
-        DioExceptionType.connectionTimeout ||
-        DioExceptionType.receiveTimeout ||
-        DioExceptionType.sendTimeout ||
-        DioExceptionType.connectionError =>
-          true,
-        DioExceptionType.badResponse => _transitorios.contains(e.response?.statusCode),
-        // Conexión cortada a media respuesta.
-        DioExceptionType.unknown => e.response == null,
-        _ => false,
-      };
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.connectionError => true,
+    DioExceptionType.badResponse => _transitorios.contains(e.response?.statusCode),
+    // Conexión cortada a media respuesta.
+    DioExceptionType.unknown => e.response == null,
+    _ => false,
+  };
 
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
@@ -180,14 +180,20 @@ class MedicionInterceptor extends Interceptor {
     final ms = (DateTime.now().microsecondsSinceEpoch - t0) / 1000;
     final kb = bytes == null ? '?' : (bytes / 1024).toStringAsFixed(1);
     final intento = ((o.extra['intento'] as int?) ?? 0) + 1;
-    debugPrint('[p12] ${o.method} ${o.path} ${status ?? 'sin respuesta'} · ${ms.toStringAsFixed(0)} ms · $kb KB · intento $intento');
+    debugPrint(
+      '[p12] ${o.method} ${o.path} ${status ?? 'sin respuesta'} · ${ms.toStringAsFixed(0)} ms · $kb KB · intento $intento',
+    );
   }
 
   @override
   void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
     final r = response;
-    _log(r.requestOptions, r.statusCode, int.tryParse(r.headers.value(Headers.contentLengthHeader) ?? '') ??
-        (r.data is String ? (r.data as String).length : null));
+    _log(
+      r.requestOptions,
+      r.statusCode,
+      int.tryParse(r.headers.value(Headers.contentLengthHeader) ?? '') ??
+          (r.data is String ? (r.data as String).length : null),
+    );
     handler.next(r);
   }
 
@@ -226,8 +232,13 @@ final dioProvider = Provider<Dio>((ref) {
       // Agrega el token Bearer a cada petición (excepto login/registro),
       // igual que el interceptor de la versión web.
       onRequest: (options, handler) async {
-        final isAuthRoute =
-            options.path.contains('/auth/login') || options.path.contains('/auth/register');
+        final isAuthRoute = options.path.contains('/auth/login') || options.path.contains('/auth/register');
+        // Nombre del equipo para la lista de sesiones abiertas de la cuenta.
+        options.headers['X-Dispositivo'] ??= await nombreDispositivo();
+        // Sin cuerpo no se declara JSON: Fastify rechaza con 400 (FST_ERR_CTP_EMPTY_JSON_BODY)
+        // un DELETE con Content-Type: application/json y cuerpo vacío. Así fallaban
+        // "Eliminar beat", "Eliminar paquete" y "Eliminar ticket".
+        if (options.data == null) options.headers.remove(Headers.contentTypeHeader);
         if (!isAuthRoute) {
           final token = await storage.readToken();
           if (token != null) options.headers['Authorization'] = 'Bearer $token';

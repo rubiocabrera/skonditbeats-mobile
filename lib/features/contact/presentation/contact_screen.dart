@@ -10,6 +10,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/contact_repository.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Formulario de contacto: el mensaje o reporte de error le llega al administrador.
 class ContactScreen extends ConsumerStatefulWidget {
@@ -62,7 +63,9 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
     setState(() => _enviando = true);
     try {
-      final folio = await ref.read(contactRepositoryProvider).send(
+      final folio = await ref
+          .read(contactRepositoryProvider)
+          .send(
             nombre: _nombre.text,
             email: _email.text,
             mensaje: _mensaje.text,
@@ -104,136 +107,142 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: _enviado ? _enviadoView() : _form(),
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLectura,
+        child: SafeArea(child: _enviado ? _enviadoView() : _form()),
       ),
     );
   }
 
   Widget _enviadoView() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.mark_email_read_outlined, size: 80, color: AppColors.success),
-              const SizedBox(height: 16),
-              Text(_folio == null ? '¡Ticket creado!' : 'Ticket #$_folio creado',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              Text('Guarda el folio para darle seguimiento. Verás las respuestas en Mis tickets y te avisaremos a ${_email.text.trim()}.',
-                  textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted)),
-              const SizedBox(height: 28),
-              OutlinedButton(
-                onPressed: () => setState(() {
-                  _enviado = false;
-                  _folio = null;
-                  _mensaje.clear();
-                  _asunto.clear();
-                  _clave = nuevaClaveIdempotencia();
-                }),
-                child: const Text('Abrir otro ticket'),
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.mark_email_read_outlined, size: 80, color: AppColors.success),
+          const SizedBox(height: 16),
+          Text(
+            _folio == null ? '¡Ticket creado!' : 'Ticket #$_folio creado',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
-        ),
-      );
+          const SizedBox(height: 8),
+          Text(
+            'Guarda el folio para darle seguimiento. Verás las respuestas en Mis tickets y te avisaremos a ${_email.text.trim()}.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 28),
+          OutlinedButton(
+            onPressed: () => setState(() {
+              _enviado = false;
+              _folio = null;
+              _mensaje.clear();
+              _asunto.clear();
+              _clave = nuevaClaveIdempotencia();
+            }),
+            child: const Text('Abrir otro ticket'),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _form() => SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(Icons.support_agent, size: 56, color: AppColors.primary),
-              const SizedBox(height: 12),
-              Text('¿En qué te ayudamos?',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              const Text(
-                'Dudas sobre licencias, beats personalizados o problemas con una compra.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 20),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Mensaje'), icon: Icon(Icons.mail_outline)),
-                  ButtonSegment(value: true, label: Text('Reportar error'), icon: Icon(Icons.bug_report_outlined)),
-                ],
-                selected: {_esError},
-                onSelectionChanged: _enviando ? null : (s) => setState(() => _esError = s.first),
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _nombre,
-                enabled: !_enviando,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Nombre', prefixIcon: Icon(Icons.person_outline)),
-                validator: Validators.name,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _email,
-                enabled: !_enviando,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Correo de respuesta', prefixIcon: Icon(Icons.mail_outline)),
-                validator: Validators.email,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _asunto,
-                enabled: !_enviando,
-                maxLength: 120,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => _clave = nuevaClaveIdempotencia(),
-                decoration: const InputDecoration(
-                  labelText: 'Asunto',
-                  hintText: 'Resumen en pocas palabras',
-                  prefixIcon: Icon(Icons.short_text),
-                  counterText: '',
-                ),
-                validator: (v) => (v == null || v.trim().length < 3) ? 'Escribe un asunto' : null,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _mensaje,
-                onChanged: (_) => _clave = nuevaClaveIdempotencia(),
-                enabled: !_enviando,
-                minLines: 5,
-                maxLines: 8,
-                maxLength: _maxMensaje,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: _esError ? '¿Qué falló?' : 'Mensaje',
-                  alignLabelWithHint: true,
-                  hintText: _esError
-                      ? 'Qué estabas haciendo y qué pasó (mínimo 10 caracteres)'
-                      : 'Cuéntanos con detalle (mínimo 10 caracteres)',
-                ),
-                validator: (v) => (v == null || v.trim().length < 10)
-                    ? 'Escribe al menos 10 caracteres'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _enviando ? null : _enviar,
-                icon: _enviando
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
-                      )
-                    : const Icon(Icons.send),
-                label: Text(_enviando ? 'Enviando...' : 'Crear ticket'),
-              ),
-            ],
+    padding: const EdgeInsets.all(20),
+    child: Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(Icons.support_agent, size: 56, color: AppColors.primary),
+          const SizedBox(height: 12),
+          Text(
+            '¿En qué te ayudamos?',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
-        ),
-      );
+          const SizedBox(height: 6),
+          const Text(
+            'Dudas sobre licencias, beats personalizados o problemas con una compra.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 20),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Mensaje'), icon: Icon(Icons.mail_outline)),
+              ButtonSegment(value: true, label: Text('Reportar error'), icon: Icon(Icons.bug_report_outlined)),
+            ],
+            selected: {_esError},
+            onSelectionChanged: _enviando ? null : (s) => setState(() => _esError = s.first),
+          ),
+          const SizedBox(height: 20),
+          TextFormField(
+            controller: _nombre,
+            enabled: !_enviando,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Nombre', prefixIcon: Icon(Icons.person_outline)),
+            validator: Validators.name,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _email,
+            enabled: !_enviando,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Correo de respuesta', prefixIcon: Icon(Icons.mail_outline)),
+            validator: Validators.email,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _asunto,
+            enabled: !_enviando,
+            maxLength: 120,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => _clave = nuevaClaveIdempotencia(),
+            decoration: const InputDecoration(
+              labelText: 'Asunto',
+              hintText: 'Resumen en pocas palabras',
+              prefixIcon: Icon(Icons.short_text),
+              counterText: '',
+            ),
+            validator: (v) => (v == null || v.trim().length < 3) ? 'Escribe un asunto' : null,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _mensaje,
+            onChanged: (_) => _clave = nuevaClaveIdempotencia(),
+            enabled: !_enviando,
+            minLines: 5,
+            maxLines: 8,
+            maxLength: _maxMensaje,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: _esError ? '¿Qué falló?' : 'Mensaje',
+              alignLabelWithHint: true,
+              hintText: _esError
+                  ? 'Qué estabas haciendo y qué pasó (mínimo 10 caracteres)'
+                  : 'Cuéntanos con detalle (mínimo 10 caracteres)',
+            ),
+            validator: (v) => (v == null || v.trim().length < 10) ? 'Escribe al menos 10 caracteres' : null,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _enviando ? null : _enviar,
+            icon: _enviando
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
+                  )
+                : const Icon(Icons.send),
+            label: Text(_enviando ? 'Enviando...' : 'Crear ticket'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

@@ -22,6 +22,7 @@ import '../../catalog/presentation/widgets/state_views.dart';
 import '../../transfers/domain/transferencia.dart';
 import '../../transfers/transfer_manager.dart';
 import '../data/admin_repository.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Límites del documento del proyecto.
 const maxAudioBytes = 10 * 1024 * 1024;
@@ -34,7 +35,9 @@ String validarArchivo(String ruta, int bytes, {required bool audio}) {
   final ext = p.extension(ruta).toLowerCase();
   final mime = (audio ? mimeAudio : mimeImagen)[ext];
   if (mime == null) {
-    throw ApiException(audio ? 'Formato no permitido. Usa MP3, M4A o AAC.' : 'Formato no permitido. Usa JPG, PNG o WebP.');
+    throw ApiException(
+      audio ? 'Formato no permitido. Usa MP3, M4A o AAC.' : 'Formato no permitido. Usa JPG, PNG o WebP.',
+    );
   }
   final max = audio ? maxAudioBytes : maxPortadaBytes;
   if (bytes > max) {
@@ -134,76 +137,83 @@ class _BeatsAdminScreenState extends ConsumerState<BeatsAdminScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Nuevo beat'),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              textInputAction: TextInputAction.search,
-              onChanged: (t) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 400), () {
-                  if (mounted) setState(() => _filtro = _filtro.copyWith(search: t));
-                });
-              },
-              decoration: const InputDecoration(
-                hintText: 'Buscar por nombre o género',
-                prefixIcon: Icon(Icons.search),
-                contentPadding: EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              color: AppColors.primary,
-              onRefresh: () => ref.refresh(beatsPagerProvider(_filtro).future).then((_) {}, onError: (_) {}),
-              child: lista.when(
-                skipLoadingOnRefresh: true,
-                loading: () => const LoadingList(),
-                error: (e, _) => ErrorView(
-                  message: e is ApiException ? e.message : 'No se pudo cargar el catálogo',
-                  onRetry: () => ref.invalidate(beatsPagerProvider(_filtro)),
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLista,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                textInputAction: TextInputAction.search,
+                onChanged: (t) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 400), () {
+                    if (mounted) setState(() => _filtro = _filtro.copyWith(search: t));
+                  });
+                },
+                decoration: const InputDecoration(
+                  hintText: 'Buscar por nombre o género',
+                  prefixIcon: Icon(Icons.search),
+                  contentPadding: EdgeInsets.symmetric(vertical: 12),
                 ),
-                data: (l) => l.beats.isEmpty
-                    ? const EmptyView(icon: Icons.library_music_outlined, title: 'Sin beats', message: 'Agrega el primero con el botón de abajo')
-                    : ListView.separated(
-                        controller: _scroll,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
-                        itemCount: l.beats.length + 1,
-                        separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
-                        itemBuilder: (_, i) {
-                          if (i == l.beats.length) {
-                            return PieDeLista(
-                              cargando: l.cargandoMas,
-                              hayMas: l.hayMas,
-                              total: l.total,
-                              error: l.errorAlCargarMas,
-                              onReintentar: () => ref.read(beatsPagerProvider(_filtro).notifier).cargarMas(),
-                            );
-                          }
-                          final b = l.beats[i];
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                            leading: CoverImage(url: b.imagenUrl, size: 52),
-                            title: Text(b.nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(
-                              '${b.genero} · ${b.bpm} BPM · ${formatMoney(b.precio)}${b.tieneAudio ? '' : ' · sin audio'}',
-                              style: TextStyle(color: b.tieneAudio ? AppColors.textMuted : AppColors.error),
-                            ),
-                            onTap: () => _abrirFormulario(b),
-                            trailing: IconButton(
-                              tooltip: 'Eliminar',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => _eliminar(b),
-                            ),
-                          );
-                        },
-                      ),
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: () => ref.refresh(beatsPagerProvider(_filtro).future).then((_) {}, onError: (_) {}),
+                child: lista.when(
+                  skipLoadingOnRefresh: true,
+                  loading: () => const LoadingList(),
+                  error: (e, _) => ErrorView(
+                    message: e is ApiException ? e.message : 'No se pudo cargar el catálogo',
+                    onRetry: () => ref.invalidate(beatsPagerProvider(_filtro)),
+                  ),
+                  data: (l) => l.beats.isEmpty
+                      ? const EmptyView(
+                          icon: Icons.library_music_outlined,
+                          title: 'Sin beats',
+                          message: 'Agrega el primero con el botón de abajo',
+                        )
+                      : ListView.separated(
+                          controller: _scroll,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+                          itemCount: l.beats.length + 1,
+                          separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
+                          itemBuilder: (_, i) {
+                            if (i == l.beats.length) {
+                              return PieDeLista(
+                                cargando: l.cargandoMas,
+                                hayMas: l.hayMas,
+                                total: l.total,
+                                error: l.errorAlCargarMas,
+                                onReintentar: () => ref.read(beatsPagerProvider(_filtro).notifier).cargarMas(),
+                              );
+                            }
+                            final b = l.beats[i];
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                              leading: CoverImage(url: b.imagenUrl, size: 52),
+                              title: Text(b.nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text(
+                                '${b.genero} · ${b.bpm} BPM · ${formatMoney(b.precio)}${b.tieneAudio ? '' : ' · sin audio'}',
+                                style: TextStyle(color: b.tieneAudio ? AppColors.textMuted : AppColors.error),
+                              ),
+                              onTap: () => _abrirFormulario(b),
+                              trailing: IconButton(
+                                tooltip: 'Eliminar',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => _eliminar(b),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -247,9 +257,9 @@ class _BeatFormState extends ConsumerState<BeatForm> {
 
   Future<void> _elegirAudio() async {
     try {
-      final f = await ref.read(appLockProvider.notifier).runWithoutLock(
-            () => FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['mp3', 'm4a', 'aac']),
-          );
+      final f = await ref
+          .read(appLockProvider.notifier)
+          .runWithoutLock(() => FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['mp3', 'm4a', 'aac']));
       final ruta = f?.path;
       if (ruta == null) return;
       final file = File(ruta);
@@ -264,7 +274,9 @@ class _BeatFormState extends ConsumerState<BeatForm> {
 
   Future<void> _elegirPortada(ImageSource source) async {
     try {
-      final x = await ref.read(appLockProvider.notifier).runWithoutLock(
+      final x = await ref
+          .read(appLockProvider.notifier)
+          .runWithoutLock(
             () => ImagePicker().pickImage(source: source, maxWidth: 1080, maxHeight: 1080, imageQuality: 85),
           );
       if (x == null) return;
@@ -292,7 +304,9 @@ class _BeatFormState extends ConsumerState<BeatForm> {
     );
     final repo = ref.read(adminRepositoryProvider);
     try {
-      final beat = widget.beat == null ? await repo.createBeat(datos, clave: _clave) : await repo.updateBeat(widget.beat!.id, datos);
+      final beat = widget.beat == null
+          ? await repo.createBeat(datos, clave: _clave)
+          : await repo.updateBeat(widget.beat!.id, datos);
 
       final cola = ref.read(transferManagerProvider.notifier);
       if (_audio != null) {
@@ -425,8 +439,8 @@ class _BeatFormState extends ConsumerState<BeatForm> {
                   titulo: _audio != null
                       ? p.basename(_audio!.path)
                       : (widget.beat?.tieneAudio ?? false)
-                          ? 'Audio actual (toca para reemplazar)'
-                          : 'Elegir audio (MP3, máx. 10 MB)',
+                      ? 'Audio actual (toca para reemplazar)'
+                      : 'Elegir audio (MP3, máx. 10 MB)',
                   listo: _audio != null || (widget.beat?.tieneAudio ?? false),
                   onTap: _guardando ? null : _elegirAudio,
                 ),
@@ -435,8 +449,8 @@ class _BeatFormState extends ConsumerState<BeatForm> {
                   titulo: _portada != null
                       ? p.basename(_portada!.path)
                       : widget.beat?.imagenUrl != null
-                          ? 'Portada actual (toca para reemplazar)'
-                          : 'Elegir portada (JPG/PNG/WebP, máx. 2 MB)',
+                      ? 'Portada actual (toca para reemplazar)'
+                      : 'Elegir portada (JPG/PNG/WebP, máx. 2 MB)',
                   listo: _portada != null || widget.beat?.imagenUrl != null,
                   onTap: _guardando
                       ? null
@@ -445,18 +459,21 @@ class _BeatFormState extends ConsumerState<BeatForm> {
                             context: context,
                             backgroundColor: AppColors.surface,
                             builder: (ctx) => SafeArea(
-                              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                ListTile(
-                                  leading: const Icon(Icons.photo_camera_outlined),
-                                  title: const Text('Tomar foto'),
-                                  onTap: () => Navigator.pop(ctx, ImageSource.camera),
-                                ),
-                                ListTile(
-                                  leading: const Icon(Icons.photo_library_outlined),
-                                  title: const Text('Galería'),
-                                  onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-                                ),
-                              ]),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ListTile(
+                                    leading: const Icon(Icons.photo_camera_outlined),
+                                    title: const Text('Tomar foto'),
+                                    onTap: () => Navigator.pop(ctx, ImageSource.camera),
+                                  ),
+                                  ListTile(
+                                    leading: const Icon(Icons.photo_library_outlined),
+                                    title: const Text('Galería'),
+                                    onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                           if (src != null) await _elegirPortada(src);
@@ -466,7 +483,11 @@ class _BeatFormState extends ConsumerState<BeatForm> {
                 FilledButton.icon(
                   onPressed: _guardando ? null : _guardar,
                   icon: _guardando
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
+                        )
                       : const Icon(Icons.save_outlined),
                   label: Text(_guardando ? 'Guardando...' : 'Guardar'),
                 ),
@@ -489,10 +510,13 @@ class _ArchivoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(icono, color: AppColors.primary),
-        title: Text(titulo, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: Icon(listo ? Icons.check_circle : Icons.upload_file, color: listo ? AppColors.success : AppColors.textMuted),
-        onTap: onTap,
-      );
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(icono, color: AppColors.primary),
+    title: Text(titulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+    trailing: Icon(
+      listo ? Icons.check_circle : Icons.upload_file,
+      color: listo ? AppColors.success : AppColors.textMuted,
+    ),
+    onTap: onTap,
+  );
 }

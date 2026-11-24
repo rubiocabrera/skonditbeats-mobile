@@ -4,6 +4,7 @@ import '../../../core/storage/secure_storage.dart';
 import '../../activity/data/acceso.dart';
 import '../../activity/data/acceso_dao.dart';
 import '../data/auth_repository.dart';
+import '../data/sesiones_repository.dart';
 import '../domain/user.dart';
 import 'app_lock_controller.dart';
 
@@ -88,13 +89,12 @@ class AuthController extends Notifier<AuthState> {
     await _registrarAcceso(s.user.email, metodo);
     _lock.unlock();
     state = AuthState.authenticated(s.user);
+    if (s.otrasSesiones > 0) ref.read(avisoOtrasSesionesProvider.notifier).avisar(s.otrasSesiones);
   }
 
   Future<void> _registrarAcceso(String email, String metodo) async {
     try {
-      await ref
-          .read(accesoDaoProvider)
-          .insertar(Acceso(email: email, metodo: metodo, fecha: DateTime.now()));
+      await ref.read(accesoDaoProvider).insertar(Acceso(email: email, metodo: metodo, fecha: DateTime.now()));
     } catch (_) {
       // El historial local nunca debe impedir el inicio de sesión.
     }

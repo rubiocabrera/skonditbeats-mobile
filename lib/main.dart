@@ -9,6 +9,7 @@ import 'core/network/conectividad.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/app_lock_controller.dart';
+import 'features/auth/data/sesiones_repository.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/player/beat_audio_handler.dart';
 import 'features/notifications/avisos.dart';
@@ -72,7 +73,24 @@ class _SkonditAppState extends ConsumerState<SkonditApp> {
       if (!ref.read(authControllerProvider).isAuthenticated) return;
       await ref.read(authControllerProvider.notifier).logout();
       _messenger.currentState?.showSnackBar(
-        const SnackBar(content: Text('Tu sesión expiró o la cuenta cambió. Inicia sesión de nuevo.')),
+        const SnackBar(content: Text('Tu sesión se cerró, expiró o la cuenta cambió. Inicia sesión de nuevo.')),
+      );
+    });
+
+    // La cuenta ya estaba abierta en otro dispositivo: se avisa y se ofrece revisarlo.
+    ref.listenManual(avisoOtrasSesionesProvider, (_, n) {
+      if (n <= 0) return;
+      ref.read(avisoOtrasSesionesProvider.notifier).visto();
+      _messenger.currentState?.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(
+            n == 1
+                ? 'Tu cuenta también está abierta en otro dispositivo.'
+                : 'Tu cuenta también está abierta en otros $n dispositivos.',
+          ),
+          action: SnackBarAction(label: 'Ver', onPressed: () => ref.read(routerProvider).push(Routes.sesiones)),
+        ),
       );
     });
   }

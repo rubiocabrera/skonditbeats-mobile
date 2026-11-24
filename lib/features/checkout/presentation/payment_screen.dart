@@ -18,6 +18,7 @@ import '../../cart/presentation/cart_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../catalog/presentation/widgets/state_views.dart';
 import '../data/orders_repository.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Pago simulado. Nunca se guarda ni se envía la tarjeta: solo se valida
 /// en el teléfono y después se crean las órdenes en la API.
@@ -61,9 +62,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Future<bool> _confirmarIdentidad(num total) async {
     final bio = ref.read(biometricServiceProvider);
     if (!await bio.isAvailable()) return true; // sin bloqueo de pantalla no se puede pedir
-    final result = await ref.read(appLockProvider.notifier).runWithoutLock(
-          () => bio.authenticate('Confirma el pago de ${formatMoney(total)}'),
-        );
+    final result = await ref
+        .read(appLockProvider.notifier)
+        .runWithoutLock(() => bio.authenticate('Confirma el pago de ${formatMoney(total)}'));
     switch (result) {
       case BiometricResult.success:
       case BiometricResult.unavailable:
@@ -142,7 +143,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       ref.invalidate(ownedBeatIdsProvider);
       HapticFeedback.heavyImpact();
       if (mounted) {
-        final parcial = pagados.isEmpty ? '' : ' Se pagaron ${pagados.length} artículo(s); el resto sigue en tu carrito.';
+        final parcial = pagados.isEmpty
+            ? ''
+            : ' Se pagaron ${pagados.length} artículo(s); el resto sigue en tu carrito.';
         // Sin respuesta no sabemos si se cobró: se dice así, y reintentar es
         // seguro porque se reenvía con la misma clave.
         final red = e.sinRed ? ' No se confirmó el cobro: vuelve a tocar Pagar, no se cobrará dos veces.' : '';
@@ -166,127 +169,130 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         canPop: !_procesando,
         child: Scaffold(
           appBar: AppBar(title: const Text('Pago')),
-          body: items.isEmpty
-              ? EmptyView(
-                  icon: Icons.shopping_cart_outlined,
-                  title: 'No hay nada que pagar',
-                  message: 'Tu carrito está vacío',
-                  action: FilledButton(onPressed: () => context.go(Routes.store), child: const Text('Ir a la tienda')),
-                )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Form(
-                    key: _formKey,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _Resumen(items: items, total: total),
-                        const SizedBox(height: 24),
-                        const Text('Datos de la tarjeta', style: TextStyle(color: AppColors.textMuted)),
-                        const SizedBox(height: 10),
-                        TextFormField(
-                          controller: _numero,
-                          enabled: !_procesando,
-                          keyboardType: TextInputType.number,
-                          autofillHints: const [AutofillHints.creditCardNumber],
-                          inputFormatters: [CardNumberFormatter()],
-                          decoration: InputDecoration(
-                            labelText: 'Número de tarjeta',
-                            prefixIcon: const Icon(Icons.credit_card),
-                            suffixText: brand,
-                          ),
-                          validator: Validators.cardNumber,
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _nombre,
-                          enabled: !_procesando,
-                          textCapitalization: TextCapitalization.characters,
-                          autofillHints: const [AutofillHints.creditCardName],
-                          decoration: const InputDecoration(
-                            labelText: 'Nombre del titular',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: Validators.cardName,
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _expira,
-                                enabled: !_procesando,
-                                keyboardType: TextInputType.number,
-                                autofillHints: const [AutofillHints.creditCardExpirationDate],
-                                inputFormatters: [CardExpiryFormatter()],
-                                decoration: const InputDecoration(
-                                  labelText: 'Vence (MM/AA)',
-                                  prefixIcon: Icon(Icons.event_outlined),
-                                ),
-                                validator: (v) => Validators.cardExpiry(v),
-                              ),
+          body: AnchoMaximo(
+            maximo: Pantalla.anchoLectura,
+            child: items.isEmpty
+                ? EmptyView(
+                    icon: Icons.shopping_cart_outlined,
+                    title: 'No hay nada que pagar',
+                    message: 'Tu carrito está vacío',
+                    action: FilledButton(
+                      onPressed: () => context.go(Routes.store),
+                      child: const Text('Ir a la tienda'),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Form(
+                      key: _formKey,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Resumen(items: items, total: total),
+                          const SizedBox(height: 24),
+                          const Text('Datos de la tarjeta', style: TextStyle(color: AppColors.textMuted)),
+                          const SizedBox(height: 10),
+                          TextFormField(
+                            controller: _numero,
+                            enabled: !_procesando,
+                            keyboardType: TextInputType.number,
+                            autofillHints: const [AutofillHints.creditCardNumber],
+                            inputFormatters: [CardNumberFormatter()],
+                            decoration: InputDecoration(
+                              labelText: 'Número de tarjeta',
+                              prefixIcon: const Icon(Icons.credit_card),
+                              suffixText: brand,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _cvv,
-                                enabled: !_procesando,
-                                obscureText: true,
-                                keyboardType: TextInputType.number,
-                                autofillHints: const [AutofillHints.creditCardSecurityCode],
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(4),
-                                ],
-                                decoration: const InputDecoration(
-                                  labelText: 'CVV',
-                                  prefixIcon: Icon(Icons.password),
-                                ),
-                                validator: Validators.cvv,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
+                            validator: Validators.cardNumber,
                           ),
-                          child: const Row(
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _nombre,
+                            enabled: !_procesando,
+                            textCapitalization: TextCapitalization.characters,
+                            autofillHints: const [AutofillHints.creditCardName],
+                            decoration: const InputDecoration(
+                              labelText: 'Nombre del titular',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                            validator: Validators.cardName,
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.info_outline, color: AppColors.primary, size: 20),
-                              SizedBox(width: 10),
                               Expanded(
-                                child: Text(
-                                  'Pago simulado: no se cobra ni se guarda tu tarjeta. '
-                                  'Para probar usa 4242 4242 4242 4242.',
-                                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                                child: TextFormField(
+                                  controller: _expira,
+                                  enabled: !_procesando,
+                                  keyboardType: TextInputType.number,
+                                  autofillHints: const [AutofillHints.creditCardExpirationDate],
+                                  inputFormatters: [CardExpiryFormatter()],
+                                  decoration: const InputDecoration(
+                                    labelText: 'Vence (MM/AA)',
+                                    prefixIcon: Icon(Icons.event_outlined),
+                                  ),
+                                  validator: (v) => Validators.cardExpiry(v),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _cvv,
+                                  enabled: !_procesando,
+                                  obscureText: true,
+                                  keyboardType: TextInputType.number,
+                                  autofillHints: const [AutofillHints.creditCardSecurityCode],
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(4),
+                                  ],
+                                  decoration: const InputDecoration(labelText: 'CVV', prefixIcon: Icon(Icons.password)),
+                                  validator: Validators.cvv,
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 24),
-                        FilledButton.icon(
-                          onPressed: _procesando ? null : _pagar,
-                          icon: _procesando
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
-                                )
-                              : const Icon(Icons.fingerprint),
-                          label: Text(_procesando ? 'Procesando...' : 'Pagar ${formatMoney(total)}'),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.info_outline, color: AppColors.primary, size: 20),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Pago simulado: no se cobra ni se guarda tu tarjeta. '
+                                    'Para probar usa 4242 4242 4242 4242.',
+                                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          FilledButton.icon(
+                            onPressed: _procesando ? null : _pagar,
+                            icon: _procesando
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
+                                  )
+                                : const Icon(Icons.fingerprint),
+                            label: Text(_procesando ? 'Procesando...' : 'Pagar ${formatMoney(total)}'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+          ),
         ),
       ),
     );
@@ -327,8 +333,10 @@ class _Resumen extends StatelessWidget {
             children: [
               const Text('Total', style: TextStyle(fontWeight: FontWeight.w700)),
               const Spacer(),
-              Text(formatMoney(total),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              Text(
+                formatMoney(total),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary),
+              ),
             ],
           ),
         ],
@@ -346,32 +354,34 @@ class _Comprobante extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = items.fold<num>(0, (s, i) => s + i.precio);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const Icon(Icons.check_circle, size: 88, color: AppColors.success),
-                const SizedBox(height: 16),
-                Text('¡Compra realizada!',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                Text('Pagaste ${formatMoney(total)}. Tus beats ya están en tu cuenta.',
-                    textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted)),
-                const SizedBox(height: 24),
-                _Resumen(items: items, total: total),
-                const SizedBox(height: 28),
-                FilledButton(
-                  onPressed: () => context.go(Routes.store),
-                  child: const Text('Seguir comprando'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () => context.go(Routes.clientHome),
-                  child: const Text('Ir al inicio'),
-                ),
-              ],
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLectura,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Icon(Icons.check_circle, size: 88, color: AppColors.success),
+                  const SizedBox(height: 16),
+                  Text(
+                    '¡Compra realizada!',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pagaste ${formatMoney(total)}. Tus beats ya están en tu cuenta.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 24),
+                  _Resumen(items: items, total: total),
+                  const SizedBox(height: 28),
+                  FilledButton(onPressed: () => context.go(Routes.store), child: const Text('Seguir comprando')),
+                  const SizedBox(height: 10),
+                  OutlinedButton(onPressed: () => context.go(Routes.clientHome), child: const Text('Ir al inicio')),
+                ],
+              ),
             ),
           ),
         ),

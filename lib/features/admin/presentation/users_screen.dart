@@ -9,12 +9,13 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../catalog/presentation/widgets/state_views.dart';
 import '../data/admin_repository.dart';
 import 'user_forms.dart';
+import '../../../core/widgets/responsive.dart';
 
 IconData iconoRol(Rol r) => switch (r) {
-      Rol.superAdmin => Icons.shield_outlined,
-      Rol.admin => Icons.admin_panel_settings_outlined,
-      Rol.cliente => Icons.person_outline,
-    };
+  Rol.superAdmin => Icons.shield_outlined,
+  Rol.admin => Icons.admin_panel_settings_outlined,
+  Rol.cliente => Icons.person_outline,
+};
 
 /// Gestor de usuarios: alta, ficha, rol, activación y asignación masiva de roles.
 /// Mantén presionado un usuario para empezar a seleccionar varios.
@@ -35,8 +36,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   String? get _miRol => ref.read(authControllerProvider).user?.rol;
 
   void _alternar(String id) => setState(() {
-        if (!_seleccion.remove(id)) _seleccion.add(id);
-      });
+    if (!_seleccion.remove(id)) _seleccion.add(id);
+  });
 
   Future<bool> _confirmar(String titulo, String mensaje) async {
     final ok = await showDialog<bool>(
@@ -83,10 +84,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     final total = _seleccion.length;
     if (!await _confirmar('Asignar rol', '¿Dar el rol de ${rol.etiqueta.toLowerCase()} a $total usuario(s)?')) return;
     final repo = ref.read(adminRepositoryProvider);
-    await _aplicar(
-      [for (final id in _seleccion) () => repo.setRol(id, rol.api)],
-      'Rol asignado a $total usuario(s)',
-    );
+    await _aplicar([for (final id in _seleccion) () => repo.setRol(id, rol.api)], 'Rol asignado a $total usuario(s)');
   }
 
   Future<void> _elegirRol(AdminUser u) async {
@@ -99,7 +97,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(title: Text('Rol de ${u.nombre}', style: const TextStyle(fontWeight: FontWeight.w700))),
+            ListTile(
+              title: Text('Rol de ${u.nombre}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
             for (final r in rolesAsignables(_miRol))
               ListTile(
                 leading: Icon(iconoRol(r), color: AppColors.primary),
@@ -129,7 +129,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           children: [
             ListTile(
               title: Text(u.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${u.email} · ${Rol.desde(u.rol).etiqueta}', style: const TextStyle(color: AppColors.textMuted)),
+              subtitle: Text(
+                '${u.email} · ${Rol.desde(u.rol).etiqueta}',
+                style: const TextStyle(color: AppColors.textMuted),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.badge_outlined),
@@ -148,11 +151,23 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 title: Text(u.activo ? 'Desactivar cuenta' : 'Reactivar cuenta'),
                 onTap: () => Navigator.pop(ctx, _Accion.activo),
               ),
+            if (gestionable)
+              ListTile(
+                leading: const Icon(Icons.delete_forever_outlined, color: AppColors.error),
+                title: const Text('Eliminar cuenta', style: TextStyle(color: AppColors.error)),
+                subtitle: const Text(
+                  'Definitivo: borra sus datos personales y cierra sus sesiones',
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
+                onTap: () => Navigator.pop(ctx, _Accion.eliminar),
+              ),
             if (!gestionable)
               const ListTile(
                 leading: Icon(Icons.lock_outline, color: AppColors.textMuted),
-                title: Text('Solo el super administrador gestiona administradores',
-                    style: TextStyle(color: AppColors.textMuted)),
+                title: Text(
+                  'Solo el super administrador gestiona administradores',
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
               ),
           ],
         ),
@@ -175,6 +190,39 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         final titulo = u.activo ? 'Desactivar cuenta' : 'Reactivar cuenta';
         if (!await _confirmar(titulo, '¿Confirmas el cambio para ${u.nombre}?')) return;
         await _aplicar([() => ref.read(adminRepositoryProvider).setActivo(u.id, !u.activo)], 'Cuenta actualizada');
+      case _Accion.eliminar:
+        await _eliminar(u);
+    }
+  }
+
+  /// Baja definitiva. Se pide escribir ELIMINAR porque no se puede deshacer
+  /// (para una suspensión temporal está "Desactivar cuenta").
+  Future<void> _eliminar(AdminUser u) async {
+    final ok = await showDialog<bool>(context: context, builder: (_) => _ConfirmarEliminar(usuario: u));
+    if (ok != true || !mounted) return;
+    setState(() => _guardando = true);
+    try {
+      final modo = await ref.read(adminRepositoryProvider).deleteUser(u.id);
+      if (mounted) {
+        showAppSnack(
+          context,
+          modo == BajaCuenta.borrada
+              ? 'Cuenta eliminada'
+              : 'Cuenta eliminada; sus compras se conservan sin datos personales',
+          type: SnackType.success,
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        showAppSnack(
+          context,
+          e.statusCode == 404 ? 'La cuenta ya no existe o el servidor aún no permite eliminarla.' : e.message,
+          type: SnackType.error,
+        );
+      }
+    } finally {
+      ref.invalidate(adminUsersProvider);
+      if (mounted) setState(() => _guardando = false);
     }
   }
 
@@ -221,57 +269,124 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
               ),
           ],
         ),
-        body: Column(
-          children: [
-            if (_guardando) const LinearProgressIndicator(color: AppColors.primary),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.primary,
-                onRefresh: () => ref.refresh(adminUsersProvider.future).then((_) {}, onError: (_) {}),
-                child: users.when(
-                  skipLoadingOnRefresh: true,
-                  loading: () => const LoadingList(),
-                  error: (e, _) => ErrorView(
-                    message: e is ApiException ? e.message : 'No se pudieron cargar los usuarios',
-                    onRetry: () => ref.invalidate(adminUsersProvider),
-                  ),
-                  data: (list) => ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) {
-                      final u = list[i];
-                      final rol = Rol.desde(u.rol);
-                      final soyYo = u.id == yo?.id; // Evita quitarse a sí mismo el acceso.
-                      final seleccionable = !soyYo && puedeGestionar(yo?.rol, u.rol);
-                      return ListTile(
-                        enabled: !soyYo && !_guardando,
-                        selected: _seleccion.contains(u.id),
-                        selectedTileColor: AppColors.surfaceHigh,
-                        leading: seleccionando && seleccionable
-                            ? Icon(
-                                _seleccion.contains(u.id) ? Icons.check_circle : Icons.circle_outlined,
-                                color: AppColors.primary,
-                              )
-                            : Icon(iconoRol(rol), color: u.activo ? AppColors.primary : AppColors.textMuted),
-                        title: Text(soyYo ? '${u.nombre} (tú)' : u.nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(
-                          '${u.email}\n${rol.etiqueta} · ${u.beatsComprados} beats${u.activo ? '' : ' · Desactivada'}',
-                          style: const TextStyle(color: AppColors.textMuted),
-                        ),
-                        isThreeLine: true,
-                        onLongPress: seleccionable ? () => _alternar(u.id) : null,
-                        onTap: () => seleccionando ? (seleccionable ? _alternar(u.id) : null) : _editar(u),
-                      );
-                    },
+        body: AnchoMaximo(
+          maximo: Pantalla.anchoLista,
+          child: Column(
+            children: [
+              if (_guardando) const LinearProgressIndicator(color: AppColors.primary),
+              Expanded(
+                child: RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () => ref.refresh(adminUsersProvider.future).then((_) {}, onError: (_) {}),
+                  child: users.when(
+                    skipLoadingOnRefresh: true,
+                    loading: () => const LoadingList(),
+                    error: (e, _) => ErrorView(
+                      message: e is ApiException ? e.message : 'No se pudieron cargar los usuarios',
+                      onRetry: () => ref.invalidate(adminUsersProvider),
+                    ),
+                    data: (list) => ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final u = list[i];
+                        final rol = Rol.desde(u.rol);
+                        final soyYo = u.id == yo?.id; // Evita quitarse a sí mismo el acceso.
+                        final seleccionable = !soyYo && puedeGestionar(yo?.rol, u.rol);
+                        return ListTile(
+                          enabled: !soyYo && !_guardando,
+                          selected: _seleccion.contains(u.id),
+                          selectedTileColor: AppColors.surfaceHigh,
+                          leading: seleccionando && seleccionable
+                              ? Icon(
+                                  _seleccion.contains(u.id) ? Icons.check_circle : Icons.circle_outlined,
+                                  color: AppColors.primary,
+                                )
+                              : Icon(iconoRol(rol), color: u.activo ? AppColors.primary : AppColors.textMuted),
+                          title: Text(
+                            soyYo ? '${u.nombre} (tú)' : u.nombre,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${u.email}\n${rol.etiqueta} · ${u.beatsComprados} beats${u.activo ? '' : ' · Desactivada'}',
+                            style: const TextStyle(color: AppColors.textMuted),
+                          ),
+                          isThreeLine: true,
+                          onLongPress: seleccionable ? () => _alternar(u.id) : null,
+                          onTap: () => seleccionando ? (seleccionable ? _alternar(u.id) : null) : _editar(u),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-enum _Accion { ficha, rol, activo }
+enum _Accion { ficha, rol, activo, eliminar }
+
+/// Diálogo de baja definitiva: se habilita al escribir ELIMINAR. Es dueño de su
+/// controlador para desecharlo cuando el diálogo termina de cerrarse (antes se
+/// desechaba al hacer pop, durante la animación de salida, y Flutter fallaba).
+class _ConfirmarEliminar extends StatefulWidget {
+  const _ConfirmarEliminar({required this.usuario});
+
+  final AdminUser usuario;
+
+  @override
+  State<_ConfirmarEliminar> createState() => _ConfirmarEliminarState();
+}
+
+class _ConfirmarEliminarState extends State<_ConfirmarEliminar> {
+  final _confirmacion = TextEditingController();
+
+  @override
+  void dispose() {
+    _confirmacion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final u = widget.usuario;
+    final listo = _confirmacion.text.trim().toUpperCase() == 'ELIMINAR';
+    return AlertDialog(
+      title: const Text('Eliminar cuenta'),
+      // Con scroll: con el teclado abierto el diálogo queda bajo y el contenido no cabía.
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Se eliminará la cuenta de ${u.nombre} (${u.email}). '
+              'Si tiene compras, se conservan sin sus datos personales. Esto no se puede deshacer.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _confirmacion,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Escribe ELIMINAR para confirmar'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+        TextButton(
+          onPressed: listo ? () => Navigator.pop(context, true) : null,
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    );
+  }
+}

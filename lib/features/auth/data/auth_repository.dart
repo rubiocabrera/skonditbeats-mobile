@@ -5,15 +5,19 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/validators.dart';
 import '../domain/user.dart';
 
 /// Resultado del login: el admin entra directo, el cliente necesita OTP.
 sealed class LoginResult {}
 
 class LoginSuccess extends LoginResult {
-  LoginSuccess(this.token, this.user);
+  LoginSuccess(this.token, this.user, {this.otrasSesiones = 0});
   final String token;
   final User user;
+
+  /// Sesiones que la cuenta ya tenía abiertas en otros dispositivos.
+  final int otrasSesiones;
 }
 
 class LoginNeedsOtp extends LoginResult {
@@ -43,13 +47,13 @@ class RegisterData {
   final String? telefono;
 
   Map<String, dynamic> toJson() => {
-        'nombre': nombre.trim(),
-        'email': email.trim().toLowerCase(),
-        'password': password,
-        'edad': edad,
-        if (username != null && username!.trim().isNotEmpty) 'username': username!.trim(),
-        if (telefono != null && telefono!.trim().isNotEmpty) 'telefono': telefono!.trim(),
-      };
+    'nombre': nombre.trim(),
+    'email': email.trim().toLowerCase(),
+    'password': password,
+    'edad': edad,
+    if (username != null && username!.trim().isNotEmpty) 'username': username!.trim(),
+    if (telefono != null && telefono!.trim().isNotEmpty) 'telefono': Validators.normalizarTelefono(telefono!),
+  };
 }
 
 const esquemaRegresoGoogle = 'skonditbeats';
@@ -75,11 +79,7 @@ LoginNeedsOtp leerRegresoGoogle(Uri uri) {
   if (uri.scheme != esquemaRegresoGoogle || email == null || email.isEmpty) {
     throw ApiException(_erroresGoogle['google_failed']!);
   }
-  return LoginNeedsOtp(
-    email: email,
-    message: 'Te enviamos un código de verificación a tu correo',
-    otpDev: q['otpDev'],
-  );
+  return LoginNeedsOtp(email: email, message: 'Te enviamos un código de verificación a tu correo', otpDev: q['otpDev']);
 }
 
 /// Endpoints de /api/auth (mismos que consume la web).
@@ -89,10 +89,7 @@ class AuthRepository {
   final Dio _dio;
 
   Future<LoginResult> login(String email, String password) async {
-    final data = await _post('/auth/login', {
-      'email': email.trim().toLowerCase(),
-      'password': password,
-    });
+    final data = await _post('/auth/login', {'email': email.trim().toLowerCase(), 'password': password});
 
     if (data['requires2fa'] == true) {
       final email = data['email'];
@@ -150,11 +147,15 @@ class AuthRepository {
   static LoginSuccess _sesion(Map<String, dynamic> data) {
     final token = data['token'];
     final user = data['user'];
-    if (token is! String || token.isEmpty || user is! Map<String, dynamic> ||
-        user['id'] is! String || user['email'] is! String) {
+    if (token is! String ||
+        token.isEmpty ||
+        user is! Map<String, dynamic> ||
+        user['id'] is! String ||
+        user['email'] is! String) {
       throw ApiException(respuestaInvalida);
     }
-    return LoginSuccess(token, User.fromJson(user));
+    final otras = data['otras_sesiones'];
+    return LoginSuccess(token, User.fromJson(user), otrasSesiones: otras is num ? otras.toInt() : 0);
   }
 
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {

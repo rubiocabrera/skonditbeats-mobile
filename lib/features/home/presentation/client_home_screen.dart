@@ -13,6 +13,7 @@ import '../../catalog/presentation/widgets/cover_image.dart';
 import '../../notifications/avisos.dart';
 import '../../player/player_controller.dart';
 import 'home_placeholder.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Inicio del cliente: novedades, paquete destacado y accesos rápidos.
 class ClientHomeScreen extends ConsumerWidget {
@@ -27,8 +28,10 @@ class ClientHomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        title: Text('Hola, ${user?.nombre.split(' ').first ?? ''}',
-            style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(
+          'Hola, ${user?.nombre.split(' ').first ?? ''}',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
         actions: [
           IconButton(
             tooltip: 'Mis tickets',
@@ -59,81 +62,84 @@ class ClientHomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () async {
-          ref.invalidate(novedadesProvider);
-          ref.invalidate(packsProvider);
-          ref.invalidate(ownedBeatIdsProvider);
-        },
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            _Hero(onTap: () => context.go(Routes.store)),
-            _SectionTitle('Lo más nuevo', onMore: () => context.go(Routes.store)),
-            SizedBox(
-              height: 210,
-              child: beats.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                error: (_, _) => const Center(
-                  child: Text('No se pudieron cargar los beats', style: TextStyle(color: AppColors.textMuted)),
-                ),
-                data: (lista) => ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: lista.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (_, i) => _BeatCard(beat: lista[i], queue: lista),
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLista,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async {
+            ref.invalidate(novedadesProvider);
+            ref.invalidate(packsProvider);
+            ref.invalidate(ownedBeatIdsProvider);
+          },
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              _Hero(onTap: () => context.go(Routes.store)),
+              _SectionTitle('Lo más nuevo', onMore: () => context.go(Routes.store)),
+              SizedBox(
+                height: 210,
+                child: beats.when(
+                  loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                  error: (_, _) => const Center(
+                    child: Text('No se pudieron cargar los beats', style: TextStyle(color: AppColors.textMuted)),
+                  ),
+                  data: (lista) => ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: lista.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (_, i) => _BeatCard(beat: lista[i], queue: lista),
+                  ),
                 ),
               ),
-            ),
-            if (packs.value case final list? when list.isNotEmpty) ...[
-              _SectionTitle('Paquete destacado', onMore: () => context.go(Routes.packs)),
+              if (packs.value case final list? when list.isNotEmpty) ...[
+                _SectionTitle('Paquete destacado', onMore: () => context.go(Routes.packs)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Material(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.all(10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      onTap: () => context.go(Routes.packs),
+                      leading: CoverImage(url: list.first.imagenUrl, size: 60, icon: Icons.library_music),
+                      title: Text(list.first.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        '${list.first.beats.length} beats · ${formatMoney(list.first.precio)}'
+                        '${list.first.ahorro > 0 ? '\nAhorras ${formatMoney(list.first.ahorro)}' : ''}',
+                        style: const TextStyle(color: AppColors.textMuted),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                    ),
+                  ),
+                ),
+              ],
+              const _SectionTitle('Más opciones'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Material(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    onTap: () => context.go(Routes.packs),
-                    leading: CoverImage(url: list.first.imagenUrl, size: 60, icon: Icons.library_music),
-                    title: Text(list.first.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(
-                      '${list.first.beats.length} beats · ${formatMoney(list.first.precio)}'
-                      '${list.first.ahorro > 0 ? '\nAhorras ${formatMoney(list.first.ahorro)}' : ''}',
-                      style: const TextStyle(color: AppColors.textMuted),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _QuickAction(
+                        icon: Icons.support_agent,
+                        label: 'Contacto',
+                        onTap: () => context.push(Routes.contact),
+                      ),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _QuickAction(
+                        icon: Icons.person_outline,
+                        label: 'Mi perfil',
+                        onTap: () => context.push(Routes.profile),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
-            const _SectionTitle('Más opciones'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.support_agent,
-                      label: 'Contacto',
-                      onTap: () => context.push(Routes.contact),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.person_outline,
-                      label: 'Mi perfil',
-                      onTap: () => context.push(Routes.profile),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -169,11 +175,15 @@ class _Hero extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Encuentra tu próximo beat',
-                          style: TextStyle(color: Colors.black, fontSize: 20, fontWeight: FontWeight.w900)),
+                      Text(
+                        'Encuentra tu próximo beat',
+                        style: TextStyle(color: Colors.black, fontSize: 20, fontWeight: FontWeight.w900),
+                      ),
                       SizedBox(height: 6),
-                      Text('Rap, Trap, Drill y más. Escúchalos antes de comprar.',
-                          style: TextStyle(color: Colors.black87)),
+                      Text(
+                        'Rap, Trap, Drill y más. Escúchalos antes de comprar.',
+                        style: TextStyle(color: Colors.black87),
+                      ),
                     ],
                   ),
                 ),
@@ -200,8 +210,7 @@ class _SectionTitle extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           ),
           if (onMore != null) TextButton(onPressed: onMore, child: const Text('Ver todo')),
         ],
@@ -245,10 +254,16 @@ class _BeatCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text(beat.nombre, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text('${beat.genero} · ${formatMoney(beat.precio, currency: false)}',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            Text(
+              beat.nombre,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '${beat.genero} · ${formatMoney(beat.precio, currency: false)}',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
           ],
         ),
       ),

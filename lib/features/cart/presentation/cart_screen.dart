@@ -11,6 +11,7 @@ import '../../catalog/presentation/widgets/cover_image.dart';
 import '../../catalog/presentation/widgets/state_views.dart';
 import '../domain/cart_item.dart';
 import 'cart_controller.dart';
+import '../../../core/widgets/responsive.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
@@ -53,43 +54,46 @@ class CartScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: items.isEmpty
-          ? EmptyView(
-              icon: Icons.shopping_cart_outlined,
-              title: 'Tu carrito está vacío',
-              message: 'Explora la tienda y agrega los beats que te gusten',
-              action: FilledButton(onPressed: () => context.go(Routes.store), child: const Text('Ir a la tienda')),
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final item = items[i];
-                      return Dismissible(
-                        key: ValueKey('${item.tipo.name}-${item.itemId}'),
-                        direction: DismissDirection.endToStart,
-                        onDismissed: (_) => _remove(context, ref, item),
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 24),
-                          decoration: BoxDecoration(
-                            color: AppColors.error.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(14),
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLectura,
+        child: items.isEmpty
+            ? EmptyView(
+                icon: Icons.shopping_cart_outlined,
+                title: 'Tu carrito está vacío',
+                message: 'Explora la tienda y agrega los beats que te gusten',
+                action: FilledButton(onPressed: () => context.go(Routes.store), child: const Text('Ir a la tienda')),
+              )
+            : Column(
+                children: [
+                  Expanded(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) {
+                        final item = items[i];
+                        return Dismissible(
+                          key: ValueKey('${item.tipo.name}-${item.itemId}'),
+                          direction: DismissDirection.endToStart,
+                          onDismissed: (_) => _remove(context, ref, item),
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 24),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(Icons.delete_outline, color: AppColors.error),
                           ),
-                          child: const Icon(Icons.delete_outline, color: AppColors.error),
-                        ),
-                        child: _CartTile(item: item, onRemove: () => _remove(context, ref, item)),
-                      );
-                    },
+                          child: _CartTile(item: item, onRemove: () => _remove(context, ref, item)),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                _Summary(count: items.length, total: total),
-              ],
-            ),
+                  _Summary(count: items.length, total: total),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -128,18 +132,19 @@ class _CartTile extends StatelessWidget {
                       Container(
                         margin: const EdgeInsets.only(right: 6),
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(6),
+                        decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
+                        child: const Text(
+                          'PACK',
+                          style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800),
                         ),
-                        child: const Text('PACK',
-                            style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
                       ),
                     Flexible(
-                      child: Text(item.nombre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text(
+                        item.nombre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ],
                 ),
@@ -148,8 +153,10 @@ class _CartTile extends StatelessWidget {
               ],
             ),
           ),
-          Text(formatMoney(item.precio, currency: false),
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+          Text(
+            formatMoney(item.precio, currency: false),
+            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+          ),
           IconButton(
             tooltip: 'Quitar ${item.nombre}',
             icon: const Icon(Icons.close, color: AppColors.textMuted),
@@ -182,12 +189,13 @@ class _Summary extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text('$count artículo${count == 1 ? '' : 's'}',
-                    style: const TextStyle(color: AppColors.textMuted)),
+                Text('$count artículo${count == 1 ? '' : 's'}', style: const TextStyle(color: AppColors.textMuted)),
                 const Spacer(),
                 const Text('Total  ', style: TextStyle(color: AppColors.textMuted)),
-                Text(formatMoney(total),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
+                Text(
+                  formatMoney(total),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                ),
               ],
             ),
             const SizedBox(height: 14),

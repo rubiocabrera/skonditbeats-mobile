@@ -7,6 +7,8 @@ import '../../features/admin/presentation/beats_admin_screen.dart';
 import '../../features/transfers/presentation/transfers_screen.dart';
 import '../../features/admin/presentation/dashboard_screen.dart';
 import '../../features/admin/presentation/messages_screen.dart';
+import '../../features/admin/presentation/packs_admin_screen.dart';
+import '../../features/auth/presentation/screens/sesiones_screen.dart';
 import '../../features/admin/presentation/users_screen.dart';
 import '../../features/auth/presentation/app_lock_controller.dart';
 import '../../features/auth/presentation/auth_controller.dart';
@@ -53,6 +55,8 @@ class Routes {
   static const adminAudit = '/admin/auditoria';
   static const adminDashboard = '/admin/dashboard';
   static const adminBeats = '/admin/beats';
+  static const adminPacks = '/admin/paquetes';
+  static const sesiones = '/sesiones';
   static const transferencias = '/transferencias';
 
   static const _public = {login, register, otp, terms};
@@ -86,9 +90,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (locked) return loc == Routes.lock ? null : Routes.lock;
 
       // Logueado: no tiene sentido ver login/registro/splash/bloqueo.
-      if (loc == Routes.splash ||
-          loc == Routes.lock ||
-          (Routes._public.contains(loc) && loc != Routes.terms)) {
+      if (loc == Routes.splash || loc == Routes.lock || (Routes._public.contains(loc) && loc != Routes.terms)) {
         return Routes.homeFor(s);
       }
 
@@ -113,18 +115,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => ClientShell(navigationShell: shell),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(path: Routes.clientHome, builder: (_, _) => const ClientHomeScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: Routes.store, builder: (_, _) => const StoreScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: Routes.packs, builder: (_, _) => const PacksScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen()),
-          ]),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.clientHome, builder: (_, _) => const ClientHomeScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.store, builder: (_, _) => const StoreScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.packs, builder: (_, _) => const PacksScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen())],
+          ),
         ],
       ),
       // Pantallas completas (sin barra inferior).
@@ -155,6 +157,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.adminAudit, builder: (_, _) => const AuditScreen()),
       GoRoute(path: Routes.adminDashboard, builder: (_, _) => const DashboardScreen()),
       GoRoute(path: Routes.adminBeats, builder: (_, _) => const BeatsAdminScreen()),
+      GoRoute(path: Routes.adminPacks, builder: (_, _) => const PacksAdminScreen()),
+      GoRoute(path: Routes.sesiones, builder: (_, _) => const SesionesScreen()),
       GoRoute(path: Routes.transferencias, builder: (_, _) => const TransfersScreen()),
     ],
   );

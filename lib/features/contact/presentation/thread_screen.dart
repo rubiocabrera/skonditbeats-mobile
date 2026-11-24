@@ -13,6 +13,7 @@ import '../../notifications/avisos.dart';
 import '../data/contact_repository.dart';
 import '../domain/contact_thread.dart';
 import 'thread_list.dart';
+import '../../../core/widgets/responsive.dart';
 
 String formatoFecha(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
@@ -99,9 +100,9 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   }
 
   Future<void> _cambiarEstado(ContactThread h, EstadoTicket nuevo) => _ejecutar(
-        () => ref.read(contactRepositoryProvider).setEstado(widget.id, nuevo, esperado: h.estado),
-        'Ticket ${h.folioTexto} ${nuevo.etiqueta.toLowerCase()}',
-      );
+    () => ref.read(contactRepositoryProvider).setEstado(widget.id, nuevo, esperado: h.estado),
+    'Ticket ${h.folioTexto} ${nuevo.etiqueta.toLowerCase()}',
+  );
 
   Future<void> _elegirEstado(ContactThread h) async {
     final nuevo = await showModalBottomSheet<EstadoTicket>(
@@ -112,7 +113,9 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ListTile(title: Text('Cambiar estado', style: TextStyle(fontWeight: FontWeight.w700))),
+            const ListTile(
+              title: Text('Cambiar estado', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
             for (final e in EstadoTicket.manualesAdmin)
               ListTile(
                 leading: Icon(Icons.circle, size: 14, color: colorEstado(e)),
@@ -137,7 +140,9 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ListTile(title: Text('Prioridad', style: TextStyle(fontWeight: FontWeight.w700))),
+            const ListTile(
+              title: Text('Prioridad', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
             for (final p in PrioridadTicket.values)
               ListTile(
                 leading: Icon(Icons.flag, color: colorPrioridad(p)),
@@ -173,10 +178,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
       builder: (_) => _AdminsSheet(excluir: {?hilo.asignadoId}),
     );
     if (adminId == null) return;
-    await _ejecutar(
-      () => ref.read(adminRepositoryProvider).assign(widget.id, adminId),
-      'Ticket asignado',
-    );
+    await _ejecutar(() => ref.read(adminRepositoryProvider).assign(widget.id, adminId), 'Ticket asignado');
   }
 
   Future<void> _eliminar() async {
@@ -212,7 +214,8 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             TextButton(
               onPressed: _enviando
                   ? null
-                  : () => _cambiarEstado(hilo, hilo.estadoTicket.terminado ? EstadoTicket.abierto : EstadoTicket.cerrado),
+                  : () =>
+                        _cambiarEstado(hilo, hilo.estadoTicket.terminado ? EstadoTicket.abierto : EstadoTicket.cerrado),
               child: Text(hilo.estadoTicket.terminado ? 'Reabrir' : 'Cerrar'),
             ),
           if (widget.admin && hilo != null)
@@ -237,31 +240,31 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             ),
         ],
       ),
-      body: ticket.when(
-        skipLoadingOnRefresh: true,
-        loading: () => const LoadingList(count: 3),
-        error: (e, _) => e is ApiException && e.statusCode == 404
-            ? const EmptyView(
-                icon: Icons.search_off,
-                title: 'Ticket no disponible',
-                message: 'Puede que ya se haya eliminado',
-              )
-            : ErrorView(
-                message: e is ApiException ? e.message : 'No se pudo cargar el ticket',
-                onRetry: _recargar,
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLectura,
+        child: ticket.when(
+          skipLoadingOnRefresh: true,
+          loading: () => const LoadingList(count: 3),
+          error: (e, _) => e is ApiException && e.statusCode == 404
+              ? const EmptyView(
+                  icon: Icons.search_off,
+                  title: 'Ticket no disponible',
+                  message: 'Puede que ya se haya eliminado',
+                )
+              : ErrorView(message: e is ApiException ? e.message : 'No se pudo cargar el ticket', onRetry: _recargar),
+          data: (h) => Column(
+            children: [
+              if (_enviando) const LinearProgressIndicator(color: AppColors.primary),
+              Expanded(
+                child: RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () => ref.refresh(ticketProvider(widget.id).future).then((_) {}, onError: (_) {}),
+                  child: _conversacion(h),
+                ),
               ),
-        data: (h) => Column(
-          children: [
-            if (_enviando) const LinearProgressIndicator(color: AppColors.primary),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.primary,
-                onRefresh: () => ref.refresh(ticketProvider(widget.id).future).then((_) {}, onError: (_) {}),
-                child: _conversacion(h),
-              ),
-            ),
-            h.cerrado ? _cerradoAviso(h) : _caja(h),
-          ],
+              h.cerrado ? _cerradoAviso(h) : _caja(h),
+            ],
+          ),
         ),
       ),
     );
@@ -272,24 +275,30 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        Text(h.asunto?.trim().isNotEmpty == true ? h.asunto! : (h.esError ? 'Reporte de error' : 'Mensaje'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        Text(
+          h.asunto?.trim().isNotEmpty == true ? h.asunto! : (h.esError ? 'Reporte de error' : 'Mensaje'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
             EtiquetaTicket(h.estadoLegible, colorEstado(h.estadoTicket)),
-            if (widget.admin) EtiquetaTicket('Prioridad ${h.prioridad.etiqueta.toLowerCase()}', colorPrioridad(h.prioridad)),
+            if (widget.admin)
+              EtiquetaTicket('Prioridad ${h.prioridad.etiqueta.toLowerCase()}', colorPrioridad(h.prioridad)),
             EtiquetaTicket(h.esError ? 'Error' : 'Mensaje', h.esError ? AppColors.error : AppColors.textMuted),
-            if (widget.admin && h.asignadoNombre != null) EtiquetaTicket('Asignado a ${h.asignadoNombre}', AppColors.textMuted),
+            if (widget.admin && h.asignadoNombre != null)
+              EtiquetaTicket('Asignado a ${h.asignadoNombre}', AppColors.textMuted),
           ],
         ),
         if (!widget.admin && h.estado == ContactThread.devuelto)
           const Padding(
             padding: EdgeInsets.only(top: 10),
-            child: Text('Necesitamos más información: responde abajo para continuar.',
-                style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
+            child: Text(
+              'Necesitamos más información: responde abajo para continuar.',
+              style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
+            ),
           ),
         const SizedBox(height: 14),
         _Burbuja(
@@ -310,27 +319,29 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   }
 
   Widget _cerradoAviso(ContactThread h) => SafeArea(
-        top: false,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          color: AppColors.surface,
-          child: Row(
-            children: [
-              const Icon(Icons.lock_outline, color: AppColors.textMuted),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Ticket cerrado. Reábrelo para seguir la conversación.',
-                    style: TextStyle(color: AppColors.textMuted)),
-              ),
-              TextButton(
-                onPressed: _enviando ? null : () => _cambiarEstado(h, EstadoTicket.abierto),
-                child: const Text('Reabrir'),
-              ),
-            ],
+    top: false,
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      color: AppColors.surface,
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, color: AppColors.textMuted),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Ticket cerrado. Reábrelo para seguir la conversación.',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
           ),
-        ),
-      );
+          TextButton(
+            onPressed: _enviando ? null : () => _cambiarEstado(h, EstadoTicket.abierto),
+            child: const Text('Reabrir'),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _caja(ContactThread h) {
     return SafeArea(
@@ -397,7 +408,10 @@ class _Burbuja extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(autor, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(
+              autor,
+              style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 4),
             Text(texto),
             if (fecha != null) ...[

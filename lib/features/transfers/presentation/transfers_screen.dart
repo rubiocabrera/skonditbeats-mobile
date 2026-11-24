@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../catalog/presentation/widgets/state_views.dart';
 import '../domain/transferencia.dart';
 import '../transfer_manager.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Subidas y descargas: progreso, pausa, reanudar y quitar.
 class TransfersScreen extends ConsumerWidget {
@@ -25,33 +26,36 @@ class TransfersScreen extends ConsumerWidget {
             TextButton(onPressed: cola.limpiarCompletadas, child: const Text('Limpiar')),
         ],
       ),
-      body: Column(
-        children: [
-          if (!hayRed)
-            Container(
-              width: double.infinity,
-              color: AppColors.surfaceHigh,
-              padding: const EdgeInsets.all(12),
-              child: const Text(
-                'Sin conexión. Lo pendiente continuará solo donde se quedó al conectarte a cualquier red.',
-                style: TextStyle(color: AppColors.primary),
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLista,
+        child: Column(
+          children: [
+            if (!hayRed)
+              Container(
+                width: double.infinity,
+                color: AppColors.surfaceHigh,
+                padding: const EdgeInsets.all(12),
+                child: const Text(
+                  'Sin conexión. Lo pendiente continuará solo donde se quedó al conectarte a cualquier red.',
+                  style: TextStyle(color: AppColors.primary),
+                ),
               ),
+            Expanded(
+              child: lista.isEmpty
+                  ? const EmptyView(
+                      icon: Icons.swap_vert,
+                      title: 'Sin transferencias',
+                      message: 'Aquí verás las subidas de audio y portadas, y tus descargas',
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: lista.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
+                      itemBuilder: (_, i) => _TransferenciaTile(t: lista[i], cola: cola),
+                    ),
             ),
-          Expanded(
-            child: lista.isEmpty
-                ? const EmptyView(
-                    icon: Icons.swap_vert,
-                    title: 'Sin transferencias',
-                    message: 'Aquí verás las subidas de audio y portadas, y tus descargas',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: lista.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
-                    itemBuilder: (_, i) => _TransferenciaTile(t: lista[i], cola: cola),
-                  ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

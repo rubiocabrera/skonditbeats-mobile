@@ -18,11 +18,13 @@ class AdminHomeScreen extends ConsumerWidget {
       modules: const [
         (Icons.insights_outlined, 'Dashboard y reportes', Routes.adminDashboard),
         (Icons.library_music_outlined, 'Gestor de beats', Routes.adminBeats),
+        (Icons.inventory_2_outlined, 'Gestor de paquetes', Routes.adminPacks),
         (Icons.group_outlined, 'Gestor de usuarios y roles', Routes.adminUsers),
         (Icons.confirmation_number_outlined, 'Mesa de ayuda (tickets)', Routes.adminMessages),
         (Icons.swap_vert, 'Subidas y descargas', Routes.transferencias),
         (Icons.history_outlined, 'Auditoría', Routes.adminAudit),
         (Icons.person_outline, 'Mi perfil', Routes.profile),
+        (Icons.devices_outlined, 'Sesiones abiertas', Routes.sesiones),
       ],
     );
   }

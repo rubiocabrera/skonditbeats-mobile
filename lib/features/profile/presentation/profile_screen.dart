@@ -18,10 +18,9 @@ import '../../../core/router/app_router.dart';
 import '../../../core/utils/roles.dart';
 import '../../transfers/transfer_manager.dart';
 import '../data/profile_repository.dart';
+import '../../../core/widgets/responsive.dart';
 
-final profileProvider = FutureProvider.autoDispose<Profile>(
-  (ref) => ref.watch(profileRepositoryProvider).fetch(),
-);
+final profileProvider = FutureProvider.autoDispose<Profile>((ref) => ref.watch(profileRepositoryProvider).fetch());
 
 final accesosProvider = FutureProvider.autoDispose<List<Acceso>>((ref) {
   final email = ref.watch(authControllerProvider.select((s) => s.user?.email));
@@ -105,7 +104,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       // reconectarse y al terminar actualiza el perfil.
       final archivo = File(foto.path);
       final mime = await ProfileRepository.validarFoto(archivo);
-      await ref.read(transferManagerProvider.notifier).subir(
+      await ref
+          .read(transferManagerProvider.notifier)
+          .subir(
             archivo: archivo,
             bucket: 'avatars',
             mime: mime,
@@ -140,124 +141,138 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final user = ref.watch(authControllerProvider).user;
     final profile = ref.watch(profileProvider);
     // La foto se está subiendo mientras haya una transferencia de perfil en curso.
-    final subiendoFoto = ref.watch(transferManagerProvider
-        .select((l) => l.any((t) => t.destino?['accion'] == 'perfil_foto' && t.enCurso)));
+    final subiendoFoto = ref.watch(
+      transferManagerProvider.select((l) => l.any((t) => t.destino?['accion'] == 'perfil_foto' && t.enCurso)),
+    );
     final cargandoFoto = _subiendo || subiendoFoto;
     final accesos = ref.watch(accesosProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mi perfil')),
-      body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () async {
-          ref.invalidate(profileProvider);
-          ref.invalidate(accesosProvider);
-          try {
-            await ref.read(profileProvider.future);
-          } catch (_) {
-            // El error ya se muestra en la sección de datos.
-          }
-        },
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Center(
-              child: _Avatar(
-                url: user?.fotoUrl,
-                nombre: user?.nombre ?? '',
-                cargando: cargandoFoto,
-                onTap: cargandoFoto ? null : _cambiarFoto,
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLectura,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async {
+            ref.invalidate(profileProvider);
+            ref.invalidate(accesosProvider);
+            try {
+              await ref.read(profileProvider.future);
+            } catch (_) {
+              // El error ya se muestra en la sección de datos.
+            }
+          },
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Center(
+                child: _Avatar(
+                  url: user?.fotoUrl,
+                  nombre: user?.nombre ?? '',
+                  cargando: cargandoFoto,
+                  onTap: cargandoFoto ? null : _cambiarFoto,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: TextButton.icon(
-                onPressed: cargandoFoto ? null : _cambiarFoto,
-                icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                label: Text(subiendoFoto ? 'Subiendo foto…' : 'Cambiar foto'),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton.icon(
+                  onPressed: cargandoFoto ? null : _cambiarFoto,
+                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: Text(subiendoFoto ? 'Subiendo foto…' : 'Cambiar foto'),
+                ),
               ),
-            ),
-            Center(
-              child: TextButton.icon(
-                onPressed: () => context.push(Routes.transferencias),
-                icon: const Icon(Icons.swap_vert, size: 18),
-                label: const Text('Subidas y descargas'),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => context.push(Routes.transferencias),
+                  icon: const Icon(Icons.swap_vert, size: 18),
+                  label: const Text('Subidas y descargas'),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            profile.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => context.push(Routes.sesiones),
+                  icon: const Icon(Icons.devices_outlined, size: 18),
+                  label: const Text('Sesiones abiertas'),
+                ),
               ),
-              error: (e, _) => _Seccion(
-                titulo: 'Mis datos',
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.cloud_off_outlined, color: AppColors.error),
-                    title: Text(e is ApiException ? e.message : 'No se pudo cargar el perfil'),
-                    trailing: TextButton(
-                      onPressed: () => ref.invalidate(profileProvider),
-                      child: const Text('Reintentar'),
+              const SizedBox(height: 16),
+              profile.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                ),
+                error: (e, _) => _Seccion(
+                  titulo: 'Mis datos',
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.cloud_off_outlined, color: AppColors.error),
+                      title: Text(e is ApiException ? e.message : 'No se pudo cargar el perfil'),
+                      trailing: TextButton(
+                        onPressed: () => ref.invalidate(profileProvider),
+                        child: const Text('Reintentar'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                data: (p) => _Seccion(
+                  titulo: 'Mis datos',
+                  children: [
+                    _Dato(Icons.person_outline, 'Nombre', p.nombre),
+                    if (p.username != null) _Dato(Icons.alternate_email, 'Nombre artístico', p.username!),
+                    _Dato(Icons.mail_outline, 'Correo', p.email),
+                    if (p.telefono != null) _Dato(Icons.phone_outlined, 'Teléfono', p.telefono!),
+                    if (p.edad != null) _Dato(Icons.cake_outlined, 'Edad', '${p.edad} años'),
+                    _Dato(Icons.badge_outlined, 'Rol', Rol.desde(p.rol).etiqueta),
+                    if (p.fechaRegistro != null)
+                      _Dato(Icons.event_outlined, 'Miembro desde', _fecha(p.fechaRegistro!, conHora: false)),
+                  ],
+                ),
               ),
-              data: (p) => _Seccion(
-                titulo: 'Mis datos',
-                children: [
-                  _Dato(Icons.person_outline, 'Nombre', p.nombre),
-                  if (p.username != null) _Dato(Icons.alternate_email, 'Nombre artístico', p.username!),
-                  _Dato(Icons.mail_outline, 'Correo', p.email),
-                  if (p.telefono != null) _Dato(Icons.phone_outlined, 'Teléfono', p.telefono!),
-                  if (p.edad != null) _Dato(Icons.cake_outlined, 'Edad', '${p.edad} años'),
-                  _Dato(Icons.badge_outlined, 'Rol', Rol.desde(p.rol).etiqueta),
-                  if (p.fechaRegistro != null)
-                    _Dato(Icons.event_outlined, 'Miembro desde', _fecha(p.fechaRegistro!, conHora: false)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            _Seccion(
-              titulo: 'Accesos en este dispositivo',
-              accion: (accesos.value?.isNotEmpty ?? false) && user != null
-                  ? TextButton(onPressed: () => _borrarHistorial(user.email), child: const Text('Borrar'))
-                  : null,
-              children: accesos.when(
-                loading: () => [const LinearProgressIndicator(color: AppColors.primary)],
-                error: (_, _) => [const ListTile(title: Text('No se pudo leer el historial local'))],
-                data: (list) => list.isEmpty
-                    ? [const ListTile(title: Text('Sin registros', style: TextStyle(color: AppColors.textMuted)))]
-                    : [
-                        for (final a in list)
-                          ListTile(
-                            dense: true,
-                            leading: Icon(_iconoMetodo(a.metodo), color: AppColors.primary),
-                            title: Text(a.metodo),
-                            subtitle: Text(_fecha(a.fecha),
-                                style: const TextStyle(color: AppColors.textMuted)),
+              const SizedBox(height: 20),
+              _Seccion(
+                titulo: 'Accesos en este dispositivo',
+                accion: (accesos.value?.isNotEmpty ?? false) && user != null
+                    ? TextButton(onPressed: () => _borrarHistorial(user.email), child: const Text('Borrar'))
+                    : null,
+                children: accesos.when(
+                  loading: () => [const LinearProgressIndicator(color: AppColors.primary)],
+                  error: (_, _) => [const ListTile(title: Text('No se pudo leer el historial local'))],
+                  data: (list) => list.isEmpty
+                      ? [
+                          const ListTile(
+                            title: Text('Sin registros', style: TextStyle(color: AppColors.textMuted)),
                           ),
-                      ],
+                        ]
+                      : [
+                          for (final a in list)
+                            ListTile(
+                              dense: true,
+                              leading: Icon(_iconoMetodo(a.metodo), color: AppColors.primary),
+                              title: Text(a.metodo),
+                              subtitle: Text(_fecha(a.fecha), style: const TextStyle(color: AppColors.textMuted)),
+                            ),
+                        ],
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-              icon: const Icon(Icons.logout, color: AppColors.error),
-              label: const Text('Cerrar sesión', style: TextStyle(color: AppColors.error)),
-            ),
-          ],
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: () => ref.read(authControllerProvider.notifier).logout(),
+                icon: const Icon(Icons.logout, color: AppColors.error),
+                label: const Text('Cerrar sesión', style: TextStyle(color: AppColors.error)),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   static IconData _iconoMetodo(String m) => switch (m) {
-        MetodoAcceso.biometria => Icons.fingerprint,
-        MetodoAcceso.passwordOtp => Icons.verified_user_outlined,
-        MetodoAcceso.registro => Icons.person_add_alt_outlined,
-        _ => Icons.key_outlined,
-      };
+    MetodoAcceso.biometria => Icons.fingerprint,
+    MetodoAcceso.passwordOtp => Icons.verified_user_outlined,
+    MetodoAcceso.registro => Icons.person_add_alt_outlined,
+    _ => Icons.key_outlined,
+  };
 
   static String _fecha(DateTime d, {bool conHora = true}) {
     String two(int n) => n.toString().padLeft(2, '0');
@@ -290,8 +305,10 @@ class _Avatar extends StatelessWidget {
               backgroundColor: AppColors.surfaceHigh,
               foregroundImage: url != null ? NetworkImage(url!) : null,
               onForegroundImageError: url != null ? (_, _) {} : null,
-              child: Text(inicial,
-                  style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              child: Text(
+                inicial,
+                style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: AppColors.primary),
+              ),
             ),
             if (cargando)
               const SizedBox(
@@ -320,7 +337,9 @@ class _Seccion extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text(titulo, style: const TextStyle(color: AppColors.textMuted))),
+            Expanded(
+              child: Text(titulo, style: const TextStyle(color: AppColors.textMuted)),
+            ),
             ?accion,
           ],
         ),

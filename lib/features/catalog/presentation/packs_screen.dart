@@ -12,6 +12,7 @@ import '../domain/pack.dart';
 import 'widgets/beat_tile.dart';
 import 'widgets/cover_image.dart';
 import 'widgets/state_views.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Paquetes de beats con descuento.
 class PacksScreen extends ConsumerWidget {
@@ -23,31 +24,34 @@ class PacksScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Paquetes')),
-      body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () async {
-          ref.invalidate(ownedBeatIdsProvider);
-          return ref.refresh(packsProvider.future).then((_) {}, onError: (_) {});
-        },
-        child: packs.when(
-          skipLoadingOnRefresh: true,
-          loading: () => const LoadingList(count: 3),
-          error: (e, _) => ErrorView(
-            message: e is ApiException ? e.message : 'No se pudieron cargar los paquetes',
-            onRetry: () => ref.invalidate(packsProvider),
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLista,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async {
+            ref.invalidate(ownedBeatIdsProvider);
+            return ref.refresh(packsProvider.future).then((_) {}, onError: (_) {});
+          },
+          child: packs.when(
+            skipLoadingOnRefresh: true,
+            loading: () => const LoadingList(count: 3),
+            error: (e, _) => ErrorView(
+              message: e is ApiException ? e.message : 'No se pudieron cargar los paquetes',
+              onRetry: () => ref.invalidate(packsProvider),
+            ),
+            data: (list) => list.isEmpty
+                ? const EmptyView(
+                    icon: Icons.library_music_outlined,
+                    title: 'Sin paquetes por ahora',
+                    message: 'Vuelve pronto: aquí aparecerán las promociones',
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 16),
+                    itemBuilder: (_, i) => PackCard(pack: list[i]),
+                  ),
           ),
-          data: (list) => list.isEmpty
-              ? const EmptyView(
-                  icon: Icons.library_music_outlined,
-                  title: 'Sin paquetes por ahora',
-                  message: 'Vuelve pronto: aquí aparecerán las promociones',
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 16),
-                  itemBuilder: (_, i) => PackCard(pack: list[i]),
-                ),
         ),
       ),
     );
@@ -98,8 +102,10 @@ class _PackCardState extends ConsumerState<PackCard> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
-                    child: Text('Ahorras ${formatMoney(pack.ahorro, currency: false)}',
-                        style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 12)),
+                    child: Text(
+                      'Ahorras ${formatMoney(pack.ahorro, currency: false)}',
+                      style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 12),
+                    ),
                   ),
                 ),
             ],
@@ -109,8 +115,7 @@ class _PackCardState extends ConsumerState<PackCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(pack.nombre,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                Text(pack.nombre, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                 if (pack.descripcion != null && pack.descripcion!.trim().isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(pack.descripcion!, style: const TextStyle(color: AppColors.textMuted)),
@@ -119,8 +124,10 @@ class _PackCardState extends ConsumerState<PackCard> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(formatMoney(pack.precio),
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                    Text(
+                      formatMoney(pack.precio),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary),
+                    ),
                     const SizedBox(width: 10),
                     if (pack.ahorro > 0)
                       Padding(
@@ -138,8 +145,10 @@ class _PackCardState extends ConsumerState<PackCard> {
                 ),
                 if (yaTiene > 0) ...[
                   const SizedBox(height: 8),
-                  Text('Ya tienes $yaTiene de estos beats, no se puede comprar el paquete.',
-                      style: const TextStyle(color: AppColors.error, fontSize: 13)),
+                  Text(
+                    'Ya tienes $yaTiene de estos beats, no se puede comprar el paquete.',
+                    style: const TextStyle(color: AppColors.error, fontSize: 13),
+                  ),
                 ],
               ],
             ),

@@ -9,6 +9,7 @@ import '../../catalog/presentation/widgets/state_views.dart';
 import '../../notifications/avisos.dart';
 import '../data/contact_repository.dart';
 import 'thread_list.dart';
+import '../../../core/widgets/responsive.dart';
 
 /// Mensajes y reportes que el cliente ha enviado, con sus respuestas.
 class MyMessagesScreen extends ConsumerWidget {
@@ -20,37 +21,40 @@ class MyMessagesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mis tickets')),
-      body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () => ref.refresh(myMessagesProvider.future).then((_) {}, onError: (_) {}),
-        child: messages.when(
-          skipLoadingOnRefresh: true,
-          loading: () => const LoadingList(),
-          error: (e, _) => ErrorView(
-            message: e is ApiException ? e.message : 'No se pudieron cargar tus mensajes',
-            onRetry: () => ref.invalidate(myMessagesProvider),
-          ),
-          data: (list) => list.isEmpty
-              ? const EmptyView(
-                  icon: Icons.mail_outline,
-                  title: 'Sin tickets',
-                  message: 'Aquí verás el seguimiento de lo que envíes desde Contacto',
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
-                  itemBuilder: (_, i) => ThreadTile(
-                    hilo: list[i],
-                    nuevo: list[i].noLeidoCliente,
-                    titulo: list[i].titulo,
-                    onTap: () async {
-                      await context.push(Routes.myMessage(list[i].id));
-                      ref.invalidate(myMessagesProvider);
-                      ref.read(noLeidosProvider.notifier).refrescar();
-                    },
+      body: AnchoMaximo(
+        maximo: Pantalla.anchoLista,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () => ref.refresh(myMessagesProvider.future).then((_) {}, onError: (_) {}),
+          child: messages.when(
+            skipLoadingOnRefresh: true,
+            loading: () => const LoadingList(),
+            error: (e, _) => ErrorView(
+              message: e is ApiException ? e.message : 'No se pudieron cargar tus mensajes',
+              onRetry: () => ref.invalidate(myMessagesProvider),
+            ),
+            data: (list) => list.isEmpty
+                ? const EmptyView(
+                    icon: Icons.mail_outline,
+                    title: 'Sin tickets',
+                    message: 'Aquí verás el seguimiento de lo que envíes desde Contacto',
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
+                    itemBuilder: (_, i) => ThreadTile(
+                      hilo: list[i],
+                      nuevo: list[i].noLeidoCliente,
+                      titulo: list[i].titulo,
+                      onTap: () async {
+                        await context.push(Routes.myMessage(list[i].id));
+                        ref.invalidate(myMessagesProvider);
+                        ref.read(noLeidosProvider.notifier).refrescar();
+                      },
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

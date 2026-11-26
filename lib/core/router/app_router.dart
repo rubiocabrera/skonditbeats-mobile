@@ -29,6 +29,7 @@ import '../../features/home/presentation/client_home_screen.dart';
 import '../../features/home/presentation/client_shell.dart';
 import '../../features/legal/terms_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/tv/presentation/tv_screen.dart';
 
 class Routes {
   Routes._();
@@ -58,6 +59,7 @@ class Routes {
   static const adminPacks = '/admin/paquetes';
   static const sesiones = '/sesiones';
   static const transferencias = '/transferencias';
+  static const smartTv = '/smart-tv';
 
   static const _public = {login, register, otp, terms};
 
@@ -160,6 +162,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.adminPacks, builder: (_, _) => const PacksAdminScreen()),
       GoRoute(path: Routes.sesiones, builder: (_, _) => const SesionesScreen()),
       GoRoute(path: Routes.transferencias, builder: (_, _) => const TransfersScreen()),
+      GoRoute(path: Routes.smartTv, builder: (_, _) => const TvScreen()),
     ],
   );
 });

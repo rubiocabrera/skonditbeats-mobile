@@ -46,6 +46,11 @@ class PlayerController extends Notifier<NowPlaying> {
 
   AudioPlayer get player => _handler.player;
 
+  /// Lo registra la Smart TV (TvCastController): si devuelve true, el beat se mandó
+  /// a la TV y no suena en el teléfono. Así el reproductor no depende de la TV
+  /// (Riverpod no permite dependencias circulares entre providers).
+  Future<bool> Function(Beat beat)? interceptarBeat;
+
   @override
   NowPlaying build() {
     _handler = ref.read(audioHandlerProvider);
@@ -95,6 +100,9 @@ class PlayerController extends Notifier<NowPlaying> {
       state = NowPlaying(beat: state.beat, error: 'Este beat no tiene vista previa');
       return;
     }
+    // Con la Smart TV activa, el teléfono es el control remoto: el beat suena en la TV.
+    final interceptor = interceptarBeat;
+    if (interceptor != null && await interceptor(beat)) return;
     if (queue != null) {
       _setQueue(queue);
     } else if (!_queue.any((b) => b.id == beat.id)) {
@@ -132,6 +140,20 @@ class PlayerController extends Notifier<NowPlaying> {
   }
 
   Future<void> stop() => _handler.stop();
+
+  /// Pausa el audio del teléfono (al mandar el beat a la TV).
+  Future<void> pausarLocal() => _handler.pause();
+
+  /// Retoma [beat] en el teléfono desde [desde] (al regresar el audio de la TV).
+  Future<void> reproducirDesde(Beat beat, Duration desde) async {
+    if (!beat.tieneAudio) return;
+    if (!state.isBeat(beat.id)) {
+      if (!_queue.any((b) => b.id == beat.id)) _setQueue([beat]);
+      await _load(beat);
+    }
+    await _handler.seek(desde);
+    await _handler.play();
+  }
 
   void _onStopped() {
     _loadId++;

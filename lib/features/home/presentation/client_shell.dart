@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../cart/presentation/cart_controller.dart';
 import '../../player/mini_player.dart';
+import '../../tv/tv_cast_controller.dart';
 
 /// Estructura del cliente: barra inferior (Inicio, Tienda, Paquetes, Carrito)
 /// y el mini-reproductor arriba de ella. Cada pestaña conserva su estado.
@@ -19,6 +20,9 @@ class ClientShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cartCount = ref.watch(cartProvider).length;
+    // Mantiene viva la conexión con la Smart TV mientras se usa la tienda: así la TV
+    // refleja lo que suena desde el primer beat.
+    ref.listen(tvCastProvider, (_, _) {});
     void ir(int i) => navigationShell.goBranch(i, initialLocation: i == navigationShell.currentIndex);
 
     if (!Pantalla.esCompacta(context)) {

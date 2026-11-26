@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../catalog/presentation/widgets/cover_image.dart';
+import '../tv/presentation/tv_remote.dart';
+import '../tv/tv_cast_controller.dart';
 import 'player_controller.dart';
 
 /// Barra del reproductor que se queda visible mientras se navega por la tienda.
@@ -12,6 +14,8 @@ class MiniPlayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(playerProvider);
+    final cast = ref.watch(tvCastProvider);
+    if (cast.enTv && cast.beat != null) return const _MiniTv();
     final beat = now.beat;
     if (beat == null) return const SizedBox.shrink();
 
@@ -74,6 +78,7 @@ class MiniPlayer extends ConsumerWidget {
                     icon: Icon(now.playing ? Icons.pause_circle_filled : Icons.play_circle_fill),
                     onPressed: () => ref.read(playerProvider.notifier).toggle(beat),
                   ),
+                const BotonTv(),
                 IconButton(
                   tooltip: 'Cerrar reproductor',
                   icon: const Icon(Icons.close, color: AppColors.textMuted),
@@ -83,6 +88,67 @@ class MiniPlayer extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Mini reproductor mientras el beat suena en la Smart TV: tocarlo abre el control remoto.
+class _MiniTv extends ConsumerWidget {
+  const _MiniTv();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cast = ref.watch(tvCastProvider);
+    final ctrl = ref.read(tvCastProvider.notifier);
+    final beat = cast.beat!;
+    return Material(
+      color: AppColors.surfaceHigh,
+      child: InkWell(
+        onTap: () => mostrarControlTv(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+          child: Row(
+            children: [
+              CoverImage(url: beat.imagenUrl, size: 44, radius: 8),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(beat.nombre,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Row(children: [
+                      Icon(Icons.cast_connected, size: 14, color: cast.error != null ? AppColors.error : AppColors.primary),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          cast.error ?? 'En ${cast.tv!.nombre}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12, color: cast.error != null ? AppColors.error : AppColors.textMuted),
+                        ),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: cast.reproduciendo ? 'Pausar en la TV' : 'Reproducir en la TV',
+                iconSize: 32,
+                color: AppColors.primary,
+                icon: Icon(cast.reproduciendo ? Icons.pause_circle_filled : Icons.play_circle_fill),
+                onPressed: cast.enviando ? null : ctrl.playPausa,
+              ),
+              IconButton(
+                tooltip: 'Detener en la TV',
+                icon: const Icon(Icons.close, color: AppColors.textMuted),
+                onPressed: () => ctrl.regresarAlTelefono(continuarAqui: false),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

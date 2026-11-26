@@ -195,6 +195,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   label: const Text('Sesiones abiertas'),
                 ),
               ),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => context.push(Routes.smartTv),
+                  icon: const Icon(Icons.tv, size: 18),
+                  label: const Text('Smart TV'),
+                ),
+              ),
               const SizedBox(height: 16),
               profile.when(
                 loading: () => const Padding(
